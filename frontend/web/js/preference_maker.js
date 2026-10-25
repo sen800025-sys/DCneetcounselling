@@ -68,6 +68,8 @@
       selectedStates: [], // array of selected states; empty means all
       course: "All", // "All", "MBBS", "BDS", "BAMS", "BHMS"
       collegeType: "All", // "All", "Govt", "AIIMS / Central", "Private", "Deemed"
+      authority: "All", // "All", "MCC AIQ 15%", "AIIMS / Central", "State Quota", "Deemed University", "AACCC (AYUSH)"
+      bond: "All", // "All", "No Bond", "1 Year", "2+ Years"
       maxFees: "",
       minFees: "",
       sortBy: "default", // "default", "fee_asc", "fee_desc", "name_asc", "rank"
@@ -109,8 +111,17 @@
     comparisonList: [], // max 5 colleges
     activeInspectorTab: "health", // "health", "budget", "compare", "recommendations", "profile"
     mobileTab: "preferences", // "preferences", "discover", "insights"
-    saveStatus: "saved", // "saved", "saving", "unsaved"
+    saveStatus: "saved", // "saved", "saving", "error"
     lastSavedTimestamp: null,
+
+    // In-Preference Workspace & Bulk Mode
+    preferenceSearchQuery: "",
+    bulkSelectMode: false,
+    selectedPreferenceIds: new Set(),
+    customTiers: {}, // maps col.id -> "dream" | "target" | "backup" | "auto"
+    hostelIncluded: true,
+    hostelAnnualEst: 80000,
+    cautionDepositEst: 25000,
 
     // Async data loading promises
     userDataPromise: null,
@@ -158,6 +169,53 @@
       return "Private";
     }
     return "Govt (State/AIQ)";
+  }
+
+  // Detect Counselling Authority and Quota Pathway
+  function detectCounsellingAuthority(col) {
+    const name = (col.name || col.college_name || "").toLowerCase();
+    const type = detectCollegeType(name, col.fees);
+    const course = detectCourseType(name);
+
+    if (course === "BAMS" || course === "BHMS" || course === "BUMS") {
+      return "AACCC (AYUSH)";
+    }
+    if (type === "AIIMS / Central") {
+      return "AIIMS / Central";
+    }
+    if (type === "Deemed University") {
+      return "Deemed University";
+    }
+    const domicile = (state.userDetails?.domicile || "").toLowerCase();
+    const colState = (col.state || "").toLowerCase();
+    if (domicile && colState.includes(domicile)) {
+      return "State Quota";
+    }
+    return "MCC AIQ 15%";
+  }
+
+  // Detect Bond term category
+  function detectBondTerm(bondStr) {
+    if (!bondStr || bondStr === "N/A" || bondStr.trim().toLowerCase() === "no bond" || bondStr.trim().toLowerCase() === "no service bond") {
+      return "No Bond";
+    }
+    const lower = bondStr.toLowerCase();
+    if (lower.includes("1 year") || lower.includes("1 yr") || lower.includes("none")) {
+      return "1 Year";
+    }
+    return "2+ Years";
+  }
+
+  // Determine or get choice tier (Dream, Target, Backup)
+  function getChoiceTier(col) {
+    const custom = state.customTiers[String(col.id)];
+    if (custom && custom !== "auto") return custom;
+
+    const feas = evaluateFeasibility(col, state.userDetails.rank, state.userDetails.category);
+    if (feas.status === "ambitious") return "dream";
+    if (feas.status === "target") return "target";
+    if (feas.status === "safe") return "backup";
+    return "target";
   }
 
   // Historical Cutoff Intelligence Engine
@@ -378,11 +436,12 @@
   }
 
   // Budget Planner Engine
-  // Computes annual tuition, 5.5-year estimate, and budget distribution
+  // Computes annual tuition, 5.5-year estimate, hostel/mess breakdown, and refundable deposits
   function calculateBudgetSummary() {
     const items = state.preferences || [];
     const annualBudget = Number(state.userDetails?.annualBudget) || 200000;
-    const hostelEstimatePerYear = state.userDetails?.hostelRequired === "Yes" ? 60000 : 0;
+    const hostelEstimatePerYear = state.hostelIncluded ? (state.hostelAnnualEst || 80000) : 0;
+    const cautionDeposit = state.cautionDepositEst || 25000;
 
     let minFee = Infinity;
     let maxFee = 0;
@@ -401,7 +460,9 @@
 
     if (minFee === Infinity) minFee = 0;
     const avgFirstYear = items.length > 0 ? Math.round(totalFirstYear / items.length) : 0;
-    const avgTotalCourseCost = Math.round((avgFirstYear * 4.5) + (hostelEstimatePerYear * 5.5));
+    const avgTuition4Point5 = Math.round(avgFirstYear * 4.5);
+    const totalHostelMess = Math.round(hostelEstimatePerYear * 5.5);
+    const avgTotalCourseCost = avgTuition4Point5 + totalHostelMess;
 
     return {
       count: items.length,
@@ -409,12 +470,16 @@
       minFee,
       maxFee,
       avgFirstYear,
+      avgTuition4Point5,
+      totalHostelMess,
+      cautionDeposit,
       avgTotalCourseCost,
       withinBudgetCount,
       overBudgetCount,
       percentWithin: items.length > 0 ? Math.round((withinBudgetCount / items.length) * 100) : 0
     };
   }
+
 
   // Smart Recommendations Engine
   // Identifies relevant colleges based on rank, score, state, budget, and courses
@@ -608,14 +673,19 @@
     if (state.saveStatus === "saving") {
       el.className = "pm-save-status saving";
       el.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Saving...`;
-    } else if (state.saveStatus === "unsaved") {
+    } else if (state.saveStatus === "unsaved" || state.saveStatus === "error") {
       el.className = "pm-save-status unsaved";
-      el.innerHTML = `<i class="fas fa-exclamation-triangle"></i> Unsaved changes`;
+      el.innerHTML = `<i class="fas fa-exclamation-triangle"></i> Save failed <button type="button" class="pm-btn pm-btn-outline" style="font-size:10px; padding:2px 7px; margin-left:6px; height:20px; line-height:1; color:var(--pm-danger); border-color:#FECACA;" onclick="window.pmRetrySave()">Retry</button>`;
     } else {
       el.className = "pm-save-status saved";
       el.innerHTML = `<i class="fas fa-check-circle"></i> Saved ${state.lastSavedTimestamp ? "at " + state.lastSavedTimestamp : "locally"}`;
     }
   }
+
+  window.pmRetrySave = async function() {
+    await syncActiveListWithDB();
+  };
+
 
   // Load User Data, Access Limits & Lists from Supabase
   async function loadUserPreferenceMakerData() {
@@ -912,10 +982,16 @@
               <button class="pm-btn-icon" onclick="window.pmRenameList()" title="Rename Current List">
                 <i class="fas fa-edit"></i> Rename
               </button>
+              <button class="pm-btn-icon" onclick="window.pmDuplicateList()" title="Duplicate Current List">
+                <i class="fas fa-copy"></i> Duplicate
+              </button>
               <button class="pm-btn-icon" onclick="window.pmDeleteList()" title="Delete Current List" style="color:var(--pm-danger);">
                 <i class="fas fa-trash-alt"></i> Delete
               </button>
             </div>
+            <button type="button" class="pm-btn pm-btn-gold pm-auto-gen-top-btn" onclick="window.pmOpenAutoGenerateWizard()" title="Auto-Generate AI Preference List based on your NEET score & preferences">
+              <i class="fas fa-magic"></i> Auto-Generate List
+            </button>
             <div class="pm-save-status saved" id="pmSaveStatusBadge">
               <i class="fas fa-check-circle"></i> All changes saved
             </div>
@@ -961,6 +1037,14 @@
               <button class="pm-panel-reset-btn" onclick="window.pmResetFilters()">Reset Filters</button>
             </div>
 
+            <!-- Smart Preference Builder Action Button -->
+            <button type="button" class="pm-smart-suggest-btn" onclick="window.pmOpenAutoGenerateWizard()" title="Auto-Generate AI Preference List based on your NEET score & preferences">
+              <i class="fas fa-magic"></i> Auto-Generate List
+            </button>
+
+            <!-- Active Filter Chips Bar -->
+            <div class="pm-filter-chips-bar" id="pmFilterChipsBar" style="display:none;"></div>
+
             <!-- Instant Search Input -->
             <div class="pm-form-group">
               <label class="pm-form-label">Search College / City</label>
@@ -1003,6 +1087,30 @@
                 <option value="AIIMS / Central">AIIMS & Central Universities</option>
                 <option value="Deemed University">Deemed Universities</option>
                 <option value="Private">Private Medical Colleges</option>
+              </select>
+            </div>
+
+            <!-- Counselling Authority Filter -->
+            <div class="pm-form-group">
+              <label class="pm-form-label">Counselling Authority / Quota</label>
+              <select id="pmAuthorityFilter" class="pm-form-select" onchange="window.pmOnAuthorityFilterChange(this.value)">
+                <option value="All">All Authorities & Pathways</option>
+                <option value="MCC AIQ 15%">MCC All India Quota (AIQ 15%)</option>
+                <option value="AIIMS / Central">AIIMS & Central Universities</option>
+                <option value="State Quota">State 85% Quota (Domicile)</option>
+                <option value="Deemed University">Deemed Universities (100% AIQ)</option>
+                <option value="AACCC (AYUSH)">AACCC (AYUSH - BAMS/BHMS)</option>
+              </select>
+            </div>
+
+            <!-- Service Bond Obligation Filter -->
+            <div class="pm-form-group">
+              <label class="pm-form-label">Service Bond Obligation</label>
+              <select id="pmBondFilter" class="pm-form-select" onchange="window.pmOnBondFilterChange(this.value)">
+                <option value="All">All Bond Terms</option>
+                <option value="No Bond">No Bond / Compulsory Service</option>
+                <option value="1 Year">1 Year Service</option>
+                <option value="2+ Years">2+ Years Service</option>
               </select>
             </div>
 
@@ -1057,7 +1165,16 @@
                 <span class="pm-count-badge" id="pmMainCountBadge">0 Choices</span>
               </div>
 
+              <!-- Search within preferences -->
+              <div class="pm-search-within-wrapper">
+                <i class="fas fa-search pm-search-within-icon"></i>
+                <input type="text" id="pmSearchWithinChoices" class="pm-search-within-input" placeholder="Search choices..." value="${escapeHtml(state.preferenceSearchQuery)}" oninput="window.pmOnPreferenceSearch(this.value)">
+              </div>
+
               <div class="pm-builder-tools">
+                <button class="pm-btn-icon ${state.bulkSelectMode ? 'active' : ''}" id="pmBulkSelectToggleBtn" onclick="window.pmToggleBulkSelectMode()" title="Toggle Multi-Select for bulk actions">
+                  <i class="fas fa-tasks"></i> Select
+                </button>
                 <button class="pm-btn-icon" id="pmUndoBtn" onclick="window.pmUndo()" title="Undo Last Change (Ctrl+Z)" disabled>
                   <i class="fas fa-undo"></i>
                 </button>
@@ -1066,6 +1183,20 @@
                 </button>
                 <button class="pm-btn-icon" onclick="window.pmClearAllPreferences()" title="Clear List (Confirmation Required)" style="color:var(--pm-danger);">
                   <i class="fas fa-eraser"></i> Clear
+                </button>
+              </div>
+            </div>
+
+            <!-- Bulk Selection Floating/Embedded Toolbar -->
+            <div class="pm-bulk-toolbar" id="pmBulkToolbar" style="${state.bulkSelectMode ? 'display:flex;' : 'display:none;'}">
+              <div>
+                <span id="pmBulkSelectedCount">${state.selectedPreferenceIds.size}</span> choices selected
+              </div>
+              <div class="pm-bulk-actions-group">
+                <button type="button" class="pm-btn pm-btn-outline" style="font-size:11px; padding:3px 8px; height:26px;" onclick="window.pmSelectAllCards()">Select All</button>
+                <button type="button" class="pm-btn pm-btn-outline" style="font-size:11px; padding:3px 8px; height:26px;" onclick="window.pmDeselectAllCards()">Deselect All</button>
+                <button type="button" class="pm-btn pm-btn-outline" style="font-size:11px; padding:3px 8px; height:26px; color:var(--pm-danger); border-color:#FECACA;" onclick="window.pmBulkRemoveSelected()">
+                  <i class="fas fa-trash-alt"></i> Remove Selected
                 </button>
               </div>
             </div>
@@ -1081,7 +1212,7 @@
             <!-- Inspector Tabs Bar -->
             <div class="pm-inspector-tabs">
               <button class="pm-tab-btn active" data-tab="health" onclick="window.pmSwitchInspectorTab('health')">
-                <i class="fas fa-heartbeat"></i> Health
+                <i class="fas fa-clipboard-check"></i> List Health / Audit
                 <span class="pm-tab-badge" id="pmHealthTabBadge">OK</span>
               </button>
               <button class="pm-tab-btn" data-tab="budget" onclick="window.pmSwitchInspectorTab('budget')">
@@ -1171,7 +1302,7 @@
         </div>
       </div>
 
-      <!-- 2. Full-Screen 5-College Comparison Modal -->
+      <!-- 2. Full-Screen College Comparison Modal -->
       <div class="pm-compare-table-modal" id="pmCompareModal" style="display:none;">
         <div class="pm-compare-modal-content">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
@@ -1186,37 +1317,307 @@
         </div>
       </div>
 
-      <!-- 3. Premium Upgrade Modal -->
-      <div class="pm-modal-overlay" id="pmUpgradeModal">
-        <div class="pm-modal" style="max-width:480px; text-align:center;">
-          <div class="pm-modal-header" style="justify-content:center; background:linear-gradient(135deg, #4C1D95, #7B2FF7); color:#FFF;">
-            <h2 class="pm-modal-title" style="color:#FFF;">
-              <i class="fas fa-crown" style="color:var(--pm-gold-vibrant);"></i> Unlock Premium Admission Plan
+      <!-- 3. Smart Preference Builder Modal -->
+      <div class="pm-modal-overlay" id="pmSmartBuilderModal" style="display:none;">
+        <div class="pm-modal" style="max-width:840px; width:95%;">
+          <div class="pm-modal-header">
+            <h2 class="pm-modal-title">
+              <i class="fas fa-magic" style="color:var(--pm-gold-vibrant);"></i> Smart Preference Builder
             </h2>
+            <button class="pm-modal-close" onclick="window.pmCloseSmartBuilderModal()">&times;</button>
           </div>
-          <div class="pm-modal-body" style="padding:32px 24px;">
-            <div style="font-size:42px; margin-bottom:16px;">🎓</div>
-            <h3 style="font-size:20px; font-weight:800; color:var(--pm-purple-dark); margin:0 0 10px 0;">
-              Unlimited Colleges & PDF Downloads
-            </h3>
-            <p style="font-size:14px; color:var(--pm-text-secondary); line-height:1.6; margin-bottom:24px;">
-              Free accounts can add up to 20 colleges to 1 list. Upgrade for just <strong>₹99</strong> to create unlimited lists, unlock 100+ choices, and access expert AI counselling advice.
+          <div class="pm-modal-body" style="max-height:68vh; overflow-y:auto; padding:18px 24px;">
+            <p style="font-size:13px; color:var(--pm-text-secondary); margin-bottom:14px; line-height:1.5;">
+              Our transparent rules-based engine formulates an evidence-backed draft list balancing <strong>Dream (25%)</strong>, <strong>Target (50%)</strong>, and <strong>Backup (25%)</strong> choices calibrated to your AIR <strong>${state.userDetails.rank ? Number(state.userDetails.rank).toLocaleString("en-IN") : "Not Set"}</strong>, Category <strong>${escapeHtml(state.userDetails.category || 'General')}</strong>, and Domicile State <strong>${escapeHtml(state.userDetails.domicile || 'Rajasthan')}</strong>.
             </p>
-            <div style="background:var(--pm-bg-subtle); border-radius:12px; padding:16px; margin-bottom:24px; text-align:left; font-size:13px;">
-              <div style="margin-bottom:8px;"><i class="fas fa-check-circle" style="color:var(--pm-success);"></i> Add all 580+ MBBS & BDS colleges</div>
-              <div style="margin-bottom:8px;"><i class="fas fa-check-circle" style="color:var(--pm-success);"></i> High-resolution printable PDF downloads</div>
-              <div style="margin-bottom:8px;"><i class="fas fa-check-circle" style="color:var(--pm-success);"></i> Up to 3 separate state & AIQ preference lists</div>
-              <div><i class="fas fa-check-circle" style="color:var(--pm-success);"></i> Instant Razorpay payment activation</div>
+            <div id="pmSmartBuilderPreviewContainer">
+              <!-- Dynamically rendered preview table -->
             </div>
-            <button class="pm-btn pm-btn-gold" style="width:100%; height:46px; font-size:15px;" onclick="window.pmInitiatePremiumUpgrade(99)">
-              Upgrade to Premium for ₹99
-            </button>
           </div>
-          <div class="pm-modal-footer" style="justify-content:center;">
-            <button type="button" class="pm-btn pm-btn-outline" onclick="window.pmCloseUpgradeModal()">Maybe Later</button>
+          <div class="pm-modal-footer" style="justify-content:space-between; flex-wrap:wrap; gap:10px;">
+            <div style="font-size:12px; color:var(--pm-text-muted);">
+              <i class="fas fa-shield-alt"></i> Your existing choices will never be overwritten without your explicit consent.
+            </div>
+            <div style="display:flex; gap:8px;">
+              <button type="button" class="pm-btn pm-btn-outline" onclick="window.pmCloseSmartBuilderModal()">Cancel</button>
+              <button type="button" class="pm-btn pm-btn-gold" onclick="window.pmApplySmartSuggestions('merge')">
+                <i class="fas fa-plus-circle"></i> Add to Current List
+              </button>
+              <button type="button" class="pm-btn pm-btn-purple" onclick="window.pmApplySmartSuggestions('replace')">
+                <i class="fas fa-sync-alt"></i> Replace Entire List
+              </button>
+            </div>
           </div>
         </div>
       </div>
+
+      <!-- 4. Auto-Generate Preference List Wizard Modal -->
+      <div class="pm-modal-overlay" id="pmAutoGenerateWizardModal" style="display:none;">
+        <div class="pm-modal pm-wizard-modal">
+          <!-- Wizard Header -->
+          <div class="pm-modal-header" style="background:linear-gradient(135deg, #4C1D95, #7B2FF7); color:#FFF; padding:18px 24px;">
+            <div style="display:flex; align-items:center; gap:10px;">
+              <div style="width:36px; height:36px; border-radius:10px; background:rgba(255,255,255,0.15); display:flex; align-items:center; justify-content:center; font-size:18px; color:var(--pm-gold-vibrant);">
+                <i class="fas fa-magic"></i>
+              </div>
+              <div>
+                <h2 class="pm-modal-title" style="color:#FFF; font-size:18px; margin:0;">Auto-Generate Preference List</h2>
+                <div style="font-size:11.5px; opacity:0.85; margin-top:2px;">Deterministic admission intelligence calibrated to NEET closing ranks</div>
+              </div>
+            </div>
+            <button class="pm-modal-close" style="color:#FFF;" onclick="window.pmCloseAutoGenerateWizard()">&times;</button>
+          </div>
+
+          <!-- Stepper Progress Bar -->
+          <div class="pm-wizard-stepper">
+            <div class="pm-wizard-step active" id="pmWizStepIndicator1">
+              <div class="pm-step-circle">1</div>
+              <div class="pm-step-label-group">
+                <span class="pm-step-sub">Step 1</span>
+                <span class="pm-step-title">NEET Profile</span>
+              </div>
+            </div>
+            <div class="pm-step-connector" id="pmWizConnector1"></div>
+            <div class="pm-wizard-step" id="pmWizStepIndicator2">
+              <div class="pm-step-circle">2</div>
+              <div class="pm-step-label-group">
+                <span class="pm-step-sub">Step 2</span>
+                <span class="pm-step-title">Preferences</span>
+              </div>
+            </div>
+            <div class="pm-step-connector" id="pmWizConnector2"></div>
+            <div class="pm-wizard-step" id="pmWizStepIndicator3">
+              <div class="pm-step-circle">3</div>
+              <div class="pm-step-label-group">
+                <span class="pm-step-sub">Step 3</span>
+                <span class="pm-step-title">Review & Apply</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Wizard Body -->
+          <div class="pm-modal-body" style="padding:22px 24px; max-height:64vh; overflow-y:auto;">
+            <!-- Step 1: Student Profile Pane -->
+            <div class="pm-wizard-pane active" id="pmWizardPane1">
+              <div style="background:#FAF5FF; border:1px solid #E9D5FF; border-radius:10px; padding:12px 16px; margin-bottom:18px; font-size:12.5px; color:#581C87; line-height:1.5;">
+                <i class="fas fa-info-circle"></i> Provide your NEET credentials to match historical closing cutoffs and verify quota eligibility across All India (15%) and State Quotas (85%).
+              </div>
+
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:14px;">
+                <div class="pm-form-group">
+                  <label class="pm-form-label">NEET Exam Year</label>
+                  <select id="pmWizExamYear" class="pm-form-select">
+                    <option value="2026" selected>2026 (Upcoming Counselling)</option>
+                    <option value="2025">2025 (Reference Year)</option>
+                    <option value="2024">2024</option>
+                  </select>
+                </div>
+
+                <div class="pm-form-group">
+                  <label class="pm-form-label">All India Rank (AIR) <span style="color:var(--pm-danger);">*</span></label>
+                  <input type="number" id="pmWizRank" class="pm-form-input" min="1" max="1500000" placeholder="e.g. 8450" required>
+                  <span style="font-size:11px; color:var(--pm-text-muted);">Required for historical closing cutoff calibration</span>
+                </div>
+
+                <div class="pm-form-group">
+                  <label class="pm-form-label">NEET Score (0-720) <span style="font-size:11px; color:var(--pm-text-muted);">(Optional)</span></label>
+                  <input type="number" id="pmWizScore" class="pm-form-input" min="0" max="720" placeholder="e.g. 635">
+                </div>
+
+                <div class="pm-form-group">
+                  <label class="pm-form-label">Category</label>
+                  <select id="pmWizCategory" class="pm-form-select">
+                    <option value="General" selected>General / Open (UR)</option>
+                    <option value="OBC">OBC-NCL (Non-Creamy Layer)</option>
+                    <option value="EWS">Economically Weaker Section (EWS)</option>
+                    <option value="SC">Scheduled Caste (SC)</option>
+                    <option value="ST">Scheduled Tribe (ST)</option>
+                  </select>
+                </div>
+
+                <div class="pm-form-group">
+                  <label class="pm-form-label">Category Rank <span style="font-size:11px; color:var(--pm-text-muted);">(Optional)</span></label>
+                  <input type="number" id="pmWizCatRank" class="pm-form-input" min="1" placeholder="e.g. 2100">
+                </div>
+
+                <div class="pm-form-group">
+                  <label class="pm-form-label">Domicile State <span style="color:var(--pm-danger);">*</span></label>
+                  <select id="pmWizDomicile" class="pm-form-select">
+                    ${ALL_INDIAN_STATES.map(st => `<option value="${st}">${st}</option>`).join('')}
+                  </select>
+                </div>
+
+                <div class="pm-form-group">
+                  <label class="pm-form-label">Target Course</label>
+                  <select id="pmWizCourse" class="pm-form-select">
+                    <option value="MBBS" selected>MBBS (Medical)</option>
+                    <option value="BDS">BDS (Dental)</option>
+                    <option value="BAMS">BAMS (Ayurveda)</option>
+                    <option value="BHMS">BHMS (Homeopathy)</option>
+                  </select>
+                </div>
+
+                <div class="pm-form-group">
+                  <label class="pm-form-label">Counselling Pathway</label>
+                  <select id="pmWizPathway" class="pm-form-select">
+                    <option value="All" selected>All Eligible Pathways (AIQ + State Quota)</option>
+                    <option value="MCC AIQ 15%">MCC All India Quota (15%) Only</option>
+                    <option value="AIIMS / Central">AIIMS & Central Universities Only</option>
+                    <option value="State Quota">State 85% Domicile Quota Only</option>
+                    <option value="Deemed University">Deemed Universities (100% AIQ)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 2: Preferences & Constraints Pane -->
+            <div class="pm-wizard-pane" id="pmWizardPane2">
+              <div class="pm-form-group">
+                <div class="pm-form-label">
+                  <span>Preferred States</span>
+                  <span style="font-size:11px; cursor:pointer; color:var(--pm-purple-vibrant);" onclick="window.pmWizToggleAllStates()">
+                    <span id="pmWizAllStatesText">Select All States</span>
+                  </span>
+                </div>
+                <div class="pm-state-tags-container" id="pmWizStateTagsContainer" style="max-height:110px;">
+                  <!-- Dynamic states -->
+                </div>
+              </div>
+
+              <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:14px; margin-top:14px;">
+                <div class="pm-form-group">
+                  <label class="pm-form-label">Institution Types Allowed</label>
+                  <div style="display:flex; flex-direction:column; gap:6px; font-size:12.5px; margin-top:4px;">
+                    <label style="cursor:pointer; display:flex; align-items:center; gap:8px;">
+                      <input type="checkbox" id="pmWizTypeGovt" checked>
+                      <span>Government Colleges (State & AIQ)</span>
+                    </label>
+                    <label style="cursor:pointer; display:flex; align-items:center; gap:8px;">
+                      <input type="checkbox" id="pmWizTypeAiims" checked>
+                      <span>AIIMS & Premier Central Institutes</span>
+                    </label>
+                    <label style="cursor:pointer; display:flex; align-items:center; gap:8px;">
+                      <input type="checkbox" id="pmWizTypePrivate">
+                      <span>Private Medical Colleges</span>
+                    </label>
+                    <label style="cursor:pointer; display:flex; align-items:center; gap:8px;">
+                      <input type="checkbox" id="pmWizTypeDeemed">
+                      <span>Deemed Universities</span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="pm-form-group">
+                  <div class="pm-form-label">
+                    <span>Max Annual Tuition Fee</span>
+                    <span id="pmWizFeeVal" style="color:var(--pm-purple-primary); font-weight:700;">₹2,00,000</span>
+                  </div>
+                  <input type="range" id="pmWizFeeSlider" class="pm-range-slider" min="5000" max="2500000" step="25000" value="200000" oninput="window.pmWizOnFeeSlider(this.value)">
+                  <div class="pm-range-row">
+                    <span>₹5K (Govt)</span>
+                    <span>₹1L</span>
+                    <span>₹5L</span>
+                    <span>₹25L+ (Any)</span>
+                  </div>
+                </div>
+
+                <div class="pm-form-group">
+                  <label class="pm-form-label">Rural Service Bond Preference</label>
+                  <select id="pmWizBond" class="pm-form-select">
+                    <option value="All" selected>Any Bond Term Acceptable</option>
+                    <option value="No Bond">No Rural Service Bond Only</option>
+                    <option value="1 Year">Max 1 Year Service Bond</option>
+                  </select>
+                </div>
+
+                <div class="pm-form-group">
+                  <label class="pm-form-label">Number of Choices to Generate</label>
+                  <select id="pmWizChoiceLimit" class="pm-form-select">
+                    <option value="15">15 Choices (Essential List)</option>
+                    <option value="25">25 Choices (Standard)</option>
+                    <option value="35" selected>35 Choices (Recommended for High Security)</option>
+                    <option value="50">50 Choices (Comprehensive India-Wide)</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- Choice Ordering Strategy Selector -->
+              <div class="pm-form-group" style="margin-top:16px;">
+                <label class="pm-form-label">Choice Ordering Strategy</label>
+                <div class="pm-strategy-grid">
+                  <div class="pm-strategy-card selected" data-strategy="balanced" onclick="window.pmWizSelectStrategy('balanced')">
+                    <div class="pm-strategy-card-title"><i class="fas fa-balance-scale"></i> Balanced (Recommended)</div>
+                    <div class="pm-strategy-card-desc">25% Dream, 50% Target, 25% Safe Backup. Ensures maximum seat security.</div>
+                  </div>
+                  <div class="pm-strategy-card" data-strategy="preference_first" onclick="window.pmWizSelectStrategy('preference_first')">
+                    <div class="pm-strategy-card-title"><i class="fas fa-home"></i> Domicile & Prestige</div>
+                    <div class="pm-strategy-card-desc">Top Domicile colleges & AIIMS first, followed by national institutions.</div>
+                  </div>
+                  <div class="pm-strategy-card" data-strategy="budget_first" onclick="window.pmWizSelectStrategy('budget_first')">
+                    <div class="pm-strategy-card-title"><i class="fas fa-rupee-sign"></i> Budget-First</div>
+                    <div class="pm-strategy-card-desc">Lowest tuition fee options sorted first to minimize academic cost.</div>
+                  </div>
+                  <div class="pm-strategy-card" data-strategy="cutoff_first" onclick="window.pmWizSelectStrategy('cutoff_first')">
+                    <div class="pm-strategy-card-title"><i class="fas fa-sort-numeric-down"></i> Cutoff-Calibrated</div>
+                    <div class="pm-strategy-card-desc">Strictly ordered from most competitive closing rank to safest.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Step 3: Review & Finalize Pane -->
+            <div class="pm-wizard-pane" id="pmWizardPane3">
+              <!-- Review Summary Metrics -->
+              <div class="pm-wizard-metrics" id="pmWizMetricsContainer">
+                <!-- Dynamically rendered metrics -->
+              </div>
+
+              <!-- Search within generated choices -->
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; gap:10px;">
+                <div class="pm-search-within-wrapper" style="max-width:280px;">
+                  <i class="fas fa-search pm-search-within-icon"></i>
+                  <input type="text" id="pmWizSearchChoices" class="pm-search-within-input" placeholder="Search generated choices..." oninput="window.pmWizFilterGenerated(this.value)">
+                </div>
+                <div style="font-size:12px; color:var(--pm-text-muted);">
+                  <i class="fas fa-info-circle"></i> Review, remove or modify choices before applying.
+                </div>
+              </div>
+
+              <!-- Review Table -->
+              <div id="pmWizReviewTableContainer" style="overflow-x:auto;">
+                <!-- Dynamically rendered table -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Wizard Footer -->
+          <div class="pm-wizard-footer">
+            <div>
+              <button type="button" class="pm-btn pm-btn-outline" id="pmWizBackBtn" onclick="window.pmWizBack()" style="display:none;">
+                &larr; Back
+              </button>
+            </div>
+            <div style="display:flex; gap:10px;">
+              <button type="button" class="pm-btn pm-btn-outline" onclick="window.pmCloseAutoGenerateWizard()">
+                Cancel
+              </button>
+              <button type="button" class="pm-btn pm-btn-purple" id="pmWizContinueBtn" onclick="window.pmWizContinue()">
+                Continue &rarr;
+              </button>
+              <div id="pmWizFinalActions" style="display:none; gap:8px;">
+                <button type="button" class="pm-btn pm-btn-gold" onclick="window.pmWizSaveAsNewList()">
+                  <i class="fas fa-plus-circle"></i> Save as New List
+                </button>
+                <button type="button" class="pm-btn pm-btn-purple" onclick="window.pmWizReplaceCurrentList()">
+                  <i class="fas fa-sync-alt"></i> Replace Active List
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
     `;
 
     // Initialize components & state
@@ -1259,9 +1660,56 @@
   function renderAllPanels() {
     renderProfileHeader();
     renderCatalogSidebar();
+    renderFilterChips();
     renderPreferenceBuilder();
     renderInspectorPanel();
     updateToolbarButtons();
+  }
+
+  // Active Filter Chips Renderer
+  function renderFilterChips() {
+    const container = document.getElementById("pmFilterChipsBar");
+    if (!container) return;
+
+    const chips = [];
+
+    if (state.filters.search) {
+      chips.push({ label: `Search: "${state.filters.search}"`, key: "search" });
+    }
+    if (state.filters.selectedStates && state.filters.selectedStates.length > 0) {
+      chips.push({ label: `States: ${state.filters.selectedStates.length}`, key: "states" });
+    }
+    if (state.filters.course && state.filters.course !== "All") {
+      chips.push({ label: `Course: ${state.filters.course}`, key: "course" });
+    }
+    if (state.filters.collegeType && state.filters.collegeType !== "All") {
+      chips.push({ label: `Type: ${state.filters.collegeType}`, key: "collegeType" });
+    }
+    if (state.filters.authority && state.filters.authority !== "All") {
+      chips.push({ label: `Authority: ${state.filters.authority}`, key: "authority" });
+    }
+    if (state.filters.bond && state.filters.bond !== "All") {
+      chips.push({ label: `Bond: ${state.filters.bond}`, key: "bond" });
+    }
+    if (state.filters.maxFees) {
+      chips.push({ label: `Max Fee: <= ${formatFees(state.filters.maxFees)}`, key: "maxFees" });
+    }
+
+    if (chips.length === 0) {
+      container.style.display = "none";
+      container.innerHTML = "";
+      return;
+    }
+
+    container.style.display = "flex";
+    container.innerHTML = chips.map(chip => `
+      <div class="pm-filter-chip">
+        <span>${escapeHtml(chip.label)}</span>
+        <button type="button" class="pm-filter-chip-remove" onclick="window.pmRemoveFilterChip('${chip.key}')" title="Remove filter">&times;</button>
+      </div>
+    `).join("") + `
+      <span class="pm-filter-clear-all" onclick="window.pmResetFilters()">Clear All</span>
+    `;
   }
 
   // 1. Render Top Profile Header
@@ -1352,6 +1800,8 @@
     const selectedStates = state.filters.selectedStates;
     const course = state.filters.course;
     const type = state.filters.collegeType;
+    const authority = state.filters.authority;
+    const bond = state.filters.bond;
     const maxFee = Number(state.filters.maxFees) || Infinity;
     const sortBy = state.filters.sortBy;
 
@@ -1381,6 +1831,18 @@
         if (type === "AIIMS / Central" && cType !== "AIIMS / Central") return false;
         if (type === "Deemed University" && cType !== "Deemed University") return false;
         if (type === "Private" && cType !== "Private") return false;
+      }
+
+      // Authority filter
+      if (authority && authority !== "All") {
+        const cAuth = detectCounsellingAuthority(col);
+        if (cAuth !== authority) return false;
+      }
+
+      // Service Bond filter
+      if (bond && bond !== "All") {
+        const cBond = detectBondTerm(col.bond);
+        if (cBond !== bond) return false;
       }
 
       // Fee filter
@@ -1413,27 +1875,74 @@
           <div class="pm-empty-icon"><i class="fas fa-clipboard-list"></i></div>
           <h3 class="pm-empty-title">Your Preference List is Empty</h3>
           <p class="pm-empty-desc">
-            Use the discovery panel on the left to browse and add medical colleges, or click below to automatically load top recommended colleges.
+            Use the Auto-Generate wizard to create an evidence-backed preference list calibrated to your AIR, category, and budget, or browse the college catalog on the left.
           </p>
-          <button class="pm-btn pm-btn-purple" onclick="window.pmAddTopRecommended()">
-            <i class="fas fa-magic"></i> Add Top Recommended Colleges
-          </button>
+          <div style="display:flex; justify-content:center; gap:12px; flex-wrap:wrap;">
+            <button type="button" class="pm-btn pm-btn-gold" style="font-size:14px; padding:10px 22px; font-weight:800;" onclick="window.pmOpenAutoGenerateWizard()">
+              <i class="fas fa-magic"></i> Auto-Generate List
+            </button>
+            <button type="button" class="pm-btn pm-btn-outline" onclick="window.pmSwitchMobileTab('discover')">
+              <i class="fas fa-search"></i> Browse Catalog
+            </button>
+          </div>
         </div>
       `;
       return;
     }
 
+    // Filter displayed items if user typed in Search Within Choices
+    const q = (state.preferenceSearchQuery || "").trim().toLowerCase();
+    let displayItems = items.map((col, originalIndex) => ({ col, originalIndex }));
+    if (q) {
+      displayItems = displayItems.filter(item => {
+        const name = (item.col.name || "").toLowerCase();
+        const st = (item.col.state || "").toLowerCase();
+        return name.includes(q) || st.includes(q);
+      });
+    }
+
+    if (displayItems.length === 0) {
+      container.innerHTML = `
+        <div style="text-align:center; padding:40px 20px; color:var(--pm-text-muted); font-size:13px;">
+          <i class="fas fa-search" style="font-size:24px; margin-bottom:8px; opacity:0.5;"></i><br>
+          No choices in your list matched "<strong>${escapeHtml(state.preferenceSearchQuery)}</strong>".
+          <div style="margin-top:10px;">
+            <button class="pm-btn pm-btn-outline" style="font-size:12px; height:32px;" onclick="window.pmOnPreferenceSearch('')">Clear Search</button>
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    // Duplicate detection across full list
+    const seenIds = new Set();
+    const duplicateIds = new Set();
+    items.forEach(c => {
+      const idKey = String(c.id || c.name);
+      if (seenIds.has(idKey)) duplicateIds.add(idKey);
+      seenIds.add(idKey);
+    });
+
     const annualBudget = Number(state.userDetails?.annualBudget) || 200000;
 
-    container.innerHTML = items.map((col, idx) => {
+    container.innerHTML = displayItems.map(({ col, originalIndex: idx }) => {
       const isPinned = state.pinnedIds.has(String(col.id));
       const fee = Number(col.fees) || 0;
       const isOverBudget = fee > annualBudget;
       const feas = evaluateFeasibility(col, state.userDetails.rank, state.userDetails.category);
       const course = detectCourseType(col.name);
+      const authority = detectCounsellingAuthority(col);
+      const tier = getChoiceTier(col);
+      const isDuplicate = duplicateIds.has(String(col.id || col.name));
+      const isSelected = state.selectedPreferenceIds.has(String(col.id));
 
       return `
-        <div class="pm-pref-card ${isPinned ? 'pinned' : ''} ${isOverBudget ? 'over-budget' : ''}" data-id="${col.id}" data-index="${idx}" draggable="${!isPinned}">
+        <div class="pm-pref-card ${isPinned ? 'pinned' : ''} ${isOverBudget ? 'over-budget' : ''} ${isSelected ? 'bulk-selected' : ''}" data-id="${col.id}" data-index="${idx}" draggable="${!isPinned}">
+          <!-- Bulk Checkbox (if in bulk mode) -->
+          ${state.bulkSelectMode ? `
+            <input type="checkbox" class="pm-card-checkbox" ${isSelected ? 'checked' : ''} onchange="window.pmToggleSelectCard(${col.id}, this.checked)" title="Select choice for bulk actions">
+          ` : ''}
+
           <!-- Drag Handle -->
           <div class="pm-drag-handle" title="Drag to reorder" data-id="${col.id}">
             <i class="fas fa-grip-vertical"></i>
@@ -1446,12 +1955,21 @@
           <div class="pm-pref-info">
             <div class="pm-pref-name">${escapeHtml(col.name)}</div>
             <div class="pm-pref-badges">
+              <!-- Tier Badge (Click to toggle Dream / Target / Backup) -->
+              <span class="pm-tier-badge pm-tier-${tier}" onclick="window.pmCycleChoiceTier(${col.id})" title="Click to cycle Dream / Target / Backup">
+                <i class="fas ${tier === 'dream' ? 'fa-star' : (tier === 'target' ? 'fa-crosshairs' : 'fa-shield-alt')}"></i> ${tier.toUpperCase()}
+              </span>
+
+              <!-- Authority Badge -->
+              <span class="pm-badge-authority" title="Applicable Counselling Authority">${authority}</span>
+
               <span class="pm-badge-state"><i class="fas fa-map-marker-alt" style="font-size:9px;"></i> ${escapeHtml(col.state)}</span>
               <span class="pm-badge-fee">${formatFees(col.fees)}</span>
               <span class="pm-badge-state">${course}</span>
               ${formatBondBadge(col.bond)}
               ${feas.status !== 'unknown' ? `<span class="${feas.badgeClass}" title="${feas.text}"><i class="fas ${feas.icon}"></i> ${feas.label}</span>` : ''}
               ${isOverBudget ? `<span class="pm-badge-overbudget" title="Exceeds your annual budget"><i class="fas fa-exclamation-triangle"></i> Over Budget</span>` : ''}
+              ${isDuplicate ? `<span class="pm-badge-overbudget" title="Duplicate choice entry"><i class="fas fa-clone"></i> Duplicate</span>` : ''}
             </div>
           </div>
 
@@ -1549,24 +2067,38 @@
   function renderBudgetTab(container) {
     const budget = calculateBudgetSummary();
     container.innerHTML = `
-      <div class="pm-budget-stat-box">
-        <div class="pm-budget-stat-row">
-          <span>Target Annual Budget:</span>
-          <strong>${formatFees(budget.annualBudget)}</strong>
-        </div>
-        <div class="pm-budget-stat-row">
-          <span>Average 1st Year Tuition:</span>
+      <div class="pm-budget-breakdown-card">
+        <h4 style="font-size:13px; font-weight:800; color:var(--pm-purple-dark); margin:0 0 10px 0;">
+          <i class="fas fa-calculator" style="color:var(--pm-gold-vibrant);"></i> Cost Breakdown (Avg per Choice)
+        </h4>
+        <div class="pm-budget-row">
+          <span>1st Year Tuition (Avg):</span>
           <strong>${formatFees(budget.avgFirstYear)}</strong>
         </div>
-        <div class="pm-budget-stat-row">
-          <span>Est. 5.5-Yr Total Cost:</span>
-          <strong style="color:var(--pm-purple-primary);">${formatFees(budget.avgTotalCourseCost)}</strong>
+        <div class="pm-budget-row">
+          <span>4.5-Year Course Tuition:</span>
+          <strong>${formatFees(budget.avgTuition4Point5)}</strong>
+        </div>
+        <div class="pm-budget-row">
+          <label style="cursor:pointer; display:flex; align-items:center; gap:6px;">
+            <input type="checkbox" ${state.hostelIncluded ? 'checked' : ''} onchange="window.pmToggleHostelEstimate(this.checked)">
+            <span>Hostel & Mess (~${formatFees(state.hostelAnnualEst || 80000)}/yr)</span>
+          </label>
+          <span>${formatFees(budget.totalHostelMess)}</span>
+        </div>
+        <div class="pm-budget-row" style="color:var(--pm-text-muted); font-size:11.5px;">
+          <span>Caution Deposit (Refundable):</span>
+          <span>${formatFees(budget.cautionDeposit)}</span>
+        </div>
+        <div class="pm-budget-row">
+          <span>Est. Total Course Cost:</span>
+          <span style="color:var(--pm-purple-primary); font-weight:800;">${formatFees(budget.avgTotalCourseCost)}</span>
         </div>
       </div>
 
       <div style="margin-bottom:14px;">
         <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700;">
-          <span>Within Budget Choices:</span>
+          <span>Within Annual Budget (${formatFees(budget.annualBudget)}):</span>
           <span style="color:${budget.percentWithin >= 70 ? 'var(--pm-success)' : 'var(--pm-danger)'};">
             ${budget.withinBudgetCount} / ${budget.count} (${budget.percentWithin}%)
           </span>
@@ -1577,15 +2109,16 @@
       </div>
 
       <div class="pm-form-group">
-        <label class="pm-form-label">Adjust Annual Tuition Budget</label>
+        <label class="pm-form-label">Adjust Annual Tuition Capacity</label>
         <input type="range" class="pm-range-slider" min="5000" max="1500000" step="10000" value="${budget.annualBudget}" oninput="window.pmUpdateAnnualBudget(this.value)">
       </div>
 
-      <div style="font-size:11px; color:var(--pm-text-muted); line-height:1.5; margin-top:14px;">
-        <i class="fas fa-info-circle"></i> 5.5-year estimate includes 4.5 years academic tuition + ₹60,000/yr hostel/mess estimate.
+      <div style="font-size:11px; color:var(--pm-text-muted); line-height:1.5; margin-top:14px; background:#F8FAFC; padding:10px; border-radius:8px; border:1px solid #E2E8F0;">
+        <i class="fas fa-info-circle" style="color:var(--pm-purple-vibrant);"></i> <strong>Note:</strong> Caution deposit is refundable upon degree completion and is not a permanent expenditure. Mess & hostel charges vary by room sharing type.
       </div>
     `;
   }
+
 
   // Tab 3: Compare Drawer Render
   function renderCompareTab(container) {
@@ -1655,13 +2188,27 @@
 
   // Drag and Drop Sorting Engine (Desktop HTML5 + Mobile Touch Event Support)
   let draggedCard = null;
-  let touchDraggedCard = null;
-  let touchClone = null;
+  let touchSession = null;
+  let autoScrollTimer = null;
+
+  function startAutoScroll(direction, speed) {
+    if (autoScrollTimer) return;
+    autoScrollTimer = setInterval(() => {
+      window.scrollBy({ top: direction * speed, behavior: "instant" });
+    }, 16);
+  }
+
+  function stopAutoScroll() {
+    if (autoScrollTimer) {
+      clearInterval(autoScrollTimer);
+      autoScrollTimer = null;
+    }
+  }
 
   function initDragAndDrop() {
     const cards = document.querySelectorAll(".pm-pref-card[draggable='true']");
 
-    // Desktop Drag & Drop
+    // 1. Desktop HTML5 Drag & Drop
     cards.forEach(card => {
       card.addEventListener("dragstart", function(e) {
         draggedCard = card;
@@ -1672,7 +2219,9 @@
 
       card.addEventListener("dragend", function() {
         card.classList.remove("dragging");
-        document.querySelectorAll(".pm-pref-card").forEach(c => c.classList.remove("drag-over"));
+        document.querySelectorAll(".pm-pref-card").forEach(c => {
+          c.classList.remove("drag-over", "drag-over-top", "drag-over-bottom");
+        });
         draggedCard = null;
       });
 
@@ -1680,101 +2229,202 @@
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
         if (card !== draggedCard) {
-          card.classList.add("drag-over");
+          const rect = card.getBoundingClientRect();
+          const isTopHalf = e.clientY < (rect.top + rect.height / 2);
+          card.classList.toggle("drag-over-top", isTopHalf);
+          card.classList.toggle("drag-over-bottom", !isTopHalf);
         }
       });
 
       card.addEventListener("dragleave", function() {
-        card.classList.remove("drag-over");
+        card.classList.remove("drag-over", "drag-over-top", "drag-over-bottom");
       });
 
       card.addEventListener("drop", async function(e) {
         e.preventDefault();
-        card.classList.remove("drag-over");
+        const rect = card.getBoundingClientRect();
+        const insertAfter = e.clientY >= (rect.top + rect.height / 2);
+        card.classList.remove("drag-over", "drag-over-top", "drag-over-bottom");
 
         if (draggedCard && card !== draggedCard) {
           const fromId = draggedCard.getAttribute("data-id");
           const toId = card.getAttribute("data-id");
-          await reorderPreferences(fromId, toId);
+          await reorderPreferences(fromId, toId, insertAfter);
         }
       });
     });
 
-    // Mobile Touch Drag & Drop on Handle
-    const handles = document.querySelectorAll(".pm-drag-handle");
-    handles.forEach(handle => {
-      handle.addEventListener("touchstart", function(e) {
-        const card = handle.closest(".pm-pref-card");
+    // 2. High-Performance Mobile Touch Drag Engine
+    // Triggerable from either the Grip Handle (.pm-drag-handle) or Rank Badge (.pm-pref-number)
+    const touchTriggers = document.querySelectorAll(".pm-drag-handle, .pm-pref-number");
+    touchTriggers.forEach(trigger => {
+      trigger.style.touchAction = "none";
+
+      trigger.addEventListener("touchstart", function(e) {
+        const card = trigger.closest(".pm-pref-card");
         if (!card || card.classList.contains("pinned")) return;
 
-        touchDraggedCard = card;
-        card.classList.add("dragging");
-
-        // Create floating ghost
-        touchClone = card.cloneNode(true);
-        touchClone.style.position = "fixed";
-        touchClone.style.width = card.offsetWidth + "px";
-        touchClone.style.zIndex = "100000";
-        touchClone.style.pointerEvents = "none";
-        touchClone.style.opacity = "0.9";
-        touchClone.style.boxShadow = "0 10px 25px rgba(0,0,0,0.3)";
-        document.body.appendChild(touchClone);
+        // Clean up any lingering touch drag session
+        if (touchSession) {
+          cleanupTouchDrag();
+        }
 
         const touch = e.touches[0];
-        updateTouchClonePos(touch.clientX, touch.clientY);
-      }, { passive: true });
+        const rect = card.getBoundingClientRect();
 
-      handle.addEventListener("touchmove", function(e) {
-        if (!touchDraggedCard || !touchClone) return;
-        const touch = e.touches[0];
-        updateTouchClonePos(touch.clientX, touch.clientY);
+        // Prevent native viewport scrolling when grabbing drag handles
+        e.preventDefault();
 
-        const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
-        const hoverCard = targetEl ? targetEl.closest(".pm-pref-card") : null;
-
-        document.querySelectorAll(".pm-pref-card").forEach(c => c.classList.remove("drag-over"));
-        if (hoverCard && hoverCard !== touchDraggedCard) {
-          hoverCard.classList.add("drag-over");
-        }
-      }, { passive: true });
-
-      handle.addEventListener("touchend", async function(e) {
-        if (!touchDraggedCard) return;
-        touchDraggedCard.classList.remove("dragging");
-        if (touchClone) {
-          touchClone.remove();
-          touchClone = null;
+        // Haptic feedback if supported on device
+        if (navigator.vibrate) {
+          try { navigator.vibrate(30); } catch (_) {}
         }
 
-        const touch = e.changedTouches[0];
-        const targetEl = document.elementFromPoint(touch.clientX, touch.clientY);
-        const dropCard = targetEl ? targetEl.closest(".pm-pref-card") : null;
-        document.querySelectorAll(".pm-pref-card").forEach(c => c.classList.remove("drag-over"));
+        // Create floating ghost clone for 60fps tracking
+        const clone = card.cloneNode(true);
+        clone.classList.add("pm-touch-drag-clone");
+        clone.style.position = "fixed";
+        clone.style.left = "0px";
+        clone.style.top = "0px";
+        clone.style.width = rect.width + "px";
+        clone.style.height = rect.height + "px";
+        clone.style.margin = "0";
+        clone.style.zIndex = "9999999";
+        clone.style.pointerEvents = "none";
+        clone.style.opacity = "0.95";
+        clone.style.boxShadow = "0 18px 40px rgba(76, 29, 149, 0.35)";
+        clone.style.border = "2px solid #7B2FF7";
+        clone.style.borderRadius = "14px";
+        clone.style.background = "#FFFFFF";
+        clone.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0)`;
+        clone.style.transition = "none";
+        document.body.appendChild(clone);
 
-        if (dropCard && dropCard !== touchDraggedCard) {
-          const fromId = touchDraggedCard.getAttribute("data-id");
-          const toId = dropCard.getAttribute("data-id");
-          await reorderPreferences(fromId, toId);
-        }
-        touchDraggedCard = null;
-      }, { passive: true });
+        card.classList.add("touch-dragging");
+
+        touchSession = {
+          card: card,
+          fromId: card.getAttribute("data-id"),
+          clone: clone,
+          offsetX: touch.clientX - rect.left,
+          offsetY: touch.clientY - rect.top,
+          targetCard: null,
+          insertAfter: false
+        };
+
+        // Bind global listeners on window with non-passive flag to lock native scroll
+        window.addEventListener("touchmove", onGlobalTouchMove, { passive: false });
+        window.addEventListener("touchend", onGlobalTouchEnd, { passive: false });
+        window.addEventListener("touchcancel", onGlobalTouchCancel, { passive: false });
+      }, { passive: false });
     });
   }
 
-  function updateTouchClonePos(x, y) {
-    if (!touchClone) return;
-    touchClone.style.left = (x - 40) + "px";
-    touchClone.style.top = (y - 30) + "px";
+  function onGlobalTouchMove(e) {
+    if (!touchSession) return;
+    e.preventDefault(); // Stop mobile browser from scrolling page instead of dragging
+
+    const touch = e.touches[0];
+    const x = touch.clientX - touchSession.offsetX;
+    const y = touch.clientY - touchSession.offsetY;
+
+    // Smooth GPU translate3d positioning
+    touchSession.clone.style.transform = `translate3d(${x}px, ${y}px, 0)`;
+
+    // Auto-scroll when near top or bottom edges of screen
+    const viewportHeight = window.innerHeight;
+    const topZone = 110;
+    const bottomZone = viewportHeight - 110;
+
+    if (touch.clientY < topZone) {
+      const speed = Math.min(18, Math.max(4, (topZone - touch.clientY) * 0.22));
+      startAutoScroll(-1, speed);
+    } else if (touch.clientY > bottomZone) {
+      const speed = Math.min(18, Math.max(4, (touch.clientY - bottomZone) * 0.22));
+      startAutoScroll(1, speed);
+    } else {
+      stopAutoScroll();
+    }
+
+    // Identify card beneath finger
+    const elUnder = document.elementFromPoint(touch.clientX, touch.clientY);
+    const hoverCard = elUnder ? elUnder.closest(".pm-pref-card") : null;
+
+    // Reset previous indicators
+    document.querySelectorAll(".pm-pref-card").forEach(c => {
+      c.classList.remove("drag-over-top", "drag-over-bottom");
+    });
+
+    if (hoverCard && hoverCard !== touchSession.card && !hoverCard.classList.contains("pinned")) {
+      const targetRect = hoverCard.getBoundingClientRect();
+      const insertAfter = touch.clientY >= (targetRect.top + targetRect.height / 2);
+      hoverCard.classList.toggle("drag-over-top", !insertAfter);
+      hoverCard.classList.toggle("drag-over-bottom", insertAfter);
+      touchSession.targetCard = hoverCard;
+      touchSession.insertAfter = insertAfter;
+    } else {
+      touchSession.targetCard = null;
+    }
   }
 
-  // Reorder Preference Array
-  async function reorderPreferences(fromId, toId) {
-    const fromIdx = state.preferences.findIndex(p => String(p.id) === String(fromId));
-    const toIdx = state.preferences.findIndex(p => String(p.id) === String(toId));
+  async function onGlobalTouchEnd(e) {
+    if (!touchSession) return;
+    stopAutoScroll();
 
-    if (fromIdx !== -1 && toIdx !== -1) {
+    const session = touchSession;
+    cleanupTouchDrag();
+
+    if (session.targetCard && session.targetCard !== session.card) {
+      const toId = session.targetCard.getAttribute("data-id");
+      if (session.fromId && toId && session.fromId !== toId) {
+        if (navigator.vibrate) {
+          try { navigator.vibrate(25); } catch (_) {}
+        }
+        await reorderPreferences(session.fromId, toId, session.insertAfter);
+      }
+    }
+  }
+
+  function onGlobalTouchCancel() {
+    stopAutoScroll();
+    cleanupTouchDrag();
+  }
+
+  function cleanupTouchDrag() {
+    stopAutoScroll();
+    window.removeEventListener("touchmove", onGlobalTouchMove);
+    window.removeEventListener("touchend", onGlobalTouchEnd);
+    window.removeEventListener("touchcancel", onGlobalTouchCancel);
+
+    if (touchSession) {
+      if (touchSession.card) {
+        touchSession.card.classList.remove("touch-dragging");
+      }
+      if (touchSession.clone && touchSession.clone.parentNode) {
+        touchSession.clone.parentNode.removeChild(touchSession.clone);
+      }
+      touchSession = null;
+    }
+
+    document.querySelectorAll(".pm-pref-card").forEach(c => {
+      c.classList.remove("touch-dragging", "drag-over-top", "drag-over-bottom", "drag-over");
+    });
+  }
+
+  // Reorder Preference Array with precise insertBefore/insertAfter math
+  async function reorderPreferences(fromId, toId, insertAfter = false) {
+    const fromIdx = state.preferences.findIndex(p => String(p.id) === String(fromId));
+    let toIdx = state.preferences.findIndex(p => String(p.id) === String(toId));
+
+    if (fromIdx !== -1 && toIdx !== -1 && fromIdx !== toIdx) {
       pushUndoSnapshot();
       const [item] = state.preferences.splice(fromIdx, 1);
+      if (fromIdx < toIdx) {
+        toIdx--;
+      }
+      if (insertAfter) {
+        toIdx++;
+      }
       state.preferences.splice(toIdx, 0, item);
 
       renderPreferenceBuilder();
@@ -1907,9 +2557,870 @@
     await syncActiveListWithDB();
   };
 
+  // In-Preference Search Handler
+  window.pmOnPreferenceSearch = function(val) {
+    state.preferenceSearchQuery = val;
+    renderPreferenceBuilder();
+  };
+
+  // Bulk Selection Handlers
+  window.pmToggleBulkSelectMode = function() {
+    state.bulkSelectMode = !state.bulkSelectMode;
+    if (!state.bulkSelectMode) {
+      state.selectedPreferenceIds.clear();
+    }
+    const btn = document.getElementById("pmBulkSelectToggleBtn");
+    if (btn) btn.classList.toggle("active", state.bulkSelectMode);
+    const bulkBar = document.getElementById("pmBulkToolbar");
+    if (bulkBar) bulkBar.style.display = state.bulkSelectMode ? "flex" : "none";
+    renderPreferenceBuilder();
+  };
+
+  window.pmToggleSelectCard = function(id, checked) {
+    const sId = String(id);
+    if (checked) state.selectedPreferenceIds.add(sId);
+    else state.selectedPreferenceIds.delete(sId);
+    const countEl = document.getElementById("pmBulkSelectedCount");
+    if (countEl) countEl.textContent = state.selectedPreferenceIds.size;
+    const card = document.querySelector(`.pm-pref-card[data-id="${id}"]`);
+    if (card) card.classList.toggle("bulk-selected", checked);
+  };
+
+  window.pmSelectAllCards = function() {
+    (state.preferences || []).forEach(c => state.selectedPreferenceIds.add(String(c.id)));
+    const countEl = document.getElementById("pmBulkSelectedCount");
+    if (countEl) countEl.textContent = state.selectedPreferenceIds.size;
+    renderPreferenceBuilder();
+  };
+
+  window.pmDeselectAllCards = function() {
+    state.selectedPreferenceIds.clear();
+    const countEl = document.getElementById("pmBulkSelectedCount");
+    if (countEl) countEl.textContent = "0";
+    renderPreferenceBuilder();
+  };
+
+  window.pmBulkRemoveSelected = async function() {
+    if (state.selectedPreferenceIds.size === 0) {
+      alert("No choices selected. Please check the boxes of colleges you want to remove.");
+      return;
+    }
+    if (!confirm(`Are you sure you want to remove ${state.selectedPreferenceIds.size} selected choice(s)?`)) {
+      return;
+    }
+    pushUndoSnapshot();
+    state.preferences = (state.preferences || []).filter(c => !state.selectedPreferenceIds.has(String(c.id)));
+    state.selectedPreferenceIds.clear();
+    window.pmToggleBulkSelectMode(); // exit bulk mode
+    renderAllPanels();
+    await syncActiveListWithDB();
+  };
+
+  // Choice Tier Cycling (Dream -> Target -> Backup -> Dream)
+  window.pmCycleChoiceTier = function(id) {
+    const sId = String(id);
+    const col = (state.preferences || []).find(c => String(c.id) === sId);
+    if (!col) return;
+    const current = getChoiceTier(col);
+    const nextMap = { dream: "target", target: "backup", backup: "dream" };
+    state.customTiers[sId] = nextMap[current] || "target";
+    renderPreferenceBuilder();
+  };
+
+  // Toggle Hostel Estimate
+  window.pmToggleHostelEstimate = function(checked) {
+    state.hostelIncluded = checked;
+    renderInspectorPanel();
+  };
+
+  // Smart Preference Builder Engine
+  let smartSuggestionsCache = [];
+
+  function buildSmartPreferenceList() {
+    if (!state.allColleges || state.allColleges.length === 0) return [];
+
+    const student = state.userDetails || {};
+    const rank = Number(student.rank) || 0;
+    const domicile = (student.domicile || "Rajasthan").trim().toLowerCase();
+    const annualBudget = Number(student.annualBudget) || 200000;
+    const course = (student.course || "MBBS").toUpperCase();
+
+    // Pool of eligible candidates
+    let candidates = state.allColleges.filter(c => {
+      const cCourse = detectCourseType(c.name).toUpperCase();
+      if (course !== "ALL" && cCourse !== course) return false;
+      return true;
+    });
+
+    const dreams = [];
+    const targets = [];
+    const backups = [];
+
+    candidates.forEach(c => {
+      const fee = Number(c.fees) || 0;
+      const feas = evaluateFeasibility(c, rank, student.category);
+      const colState = normalizeState(c.state).toLowerCase();
+      const isDomicile = colState === domicile;
+      const type = detectCollegeType(c.name, c.fees);
+
+      // Dream choices: AIIMS/Central or ambitious cutoffs
+      if (type === "AIIMS / Central" || feas.status === "ambitious") {
+        if (dreams.length < 8 && !dreams.some(d => d.college.id === c.id)) {
+          dreams.push({
+            college: c,
+            tier: "dream",
+            reason: type === "AIIMS / Central" ? "Premier AIIMS / Central University - High Clinical Prestige" : "Ambitious Top Tier Choice"
+          });
+        }
+      }
+
+      // Target choices: Domicile top colleges or matched cutoffs within reasonable fee
+      if ((isDomicile && fee <= annualBudget * 1.5) || feas.status === "target") {
+        if (targets.length < 14 && !targets.some(t => t.college.id === c.id)) {
+          targets.push({
+            college: c,
+            tier: "target",
+            reason: isDomicile ? `Top State Medical College in Domicile State (${student.domicile})` : "Competitive Target College Matching Your Rank"
+          });
+        }
+      }
+
+      // Backup choices: Safe feasibility and within budget
+      if (feas.status === "safe" && fee <= annualBudget) {
+        if (backups.length < 8 && !backups.some(b => b.college.id === c.id)) {
+          backups.push({
+            college: c,
+            tier: "backup",
+            reason: `Historically Safe Cutoff within Budget (${formatFees(fee)}/yr)`
+          });
+        }
+      }
+    });
+
+    // If not enough targets or backups, fill from available candidates
+    if (targets.length < 6) {
+      candidates.filter(c => Number(c.fees) <= annualBudget).slice(0, 8).forEach(c => {
+        if (!targets.some(t => t.college.id === c.id) && !dreams.some(d => d.college.id === c.id)) {
+          targets.push({
+            college: c,
+            tier: "target",
+            reason: "Reputed Medical College within Annual Budget"
+          });
+        }
+      });
+    }
+
+    if (backups.length < 4) {
+      candidates.filter(c => Number(c.fees) <= 100000).slice(0, 6).forEach(c => {
+        if (!backups.some(b => b.college.id === c.id)) {
+          backups.push({
+            college: c,
+            tier: "backup",
+            reason: "Low-Fee Safe Seat Option"
+          });
+        }
+      });
+    }
+
+    // Order: Dream choices first (25%), then Targets (50%), then Backups (25%)
+    return [...dreams, ...targets, ...backups];
+  }
+
+  window.pmOpenSmartBuilderModal = function() {
+    let modal = document.getElementById("pmSmartBuilderModal");
+    if (!modal) return;
+    if (modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
+    }
+
+    smartSuggestionsCache = buildSmartPreferenceList();
+    const container = document.getElementById("pmSmartBuilderPreviewContainer");
+    if (container) {
+      if (smartSuggestionsCache.length === 0) {
+        container.innerHTML = `
+          <div style="text-align:center; padding:30px; color:var(--pm-text-muted);">
+            No college suggestions found. Please check your profile rank and budget settings.
+          </div>
+        `;
+      } else {
+        container.innerHTML = `
+          <div style="margin-bottom:10px; font-weight:700; color:var(--pm-purple-dark); font-size:13px;">
+            Previewing ${smartSuggestionsCache.length} Balanced Choices (Dream: ${smartSuggestionsCache.filter(s=>s.tier==='dream').length}, Target: ${smartSuggestionsCache.filter(s=>s.tier==='target').length}, Backup: ${smartSuggestionsCache.filter(s=>s.tier==='backup').length}):
+          </div>
+          <table class="pm-smart-preview-table">
+            <thead>
+              <tr>
+                <th style="width:30px;">#</th>
+                <th>College Name & State</th>
+                <th>Tier</th>
+                <th>Annual Fee</th>
+                <th>Recommendation Reason</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${smartSuggestionsCache.map((item, idx) => `
+                <tr>
+                  <td style="font-weight:700;">${idx + 1}</td>
+                  <td>
+                    <strong>${escapeHtml(item.college.name)}</strong>
+                    <div style="font-size:11px; color:var(--pm-text-muted);">${escapeHtml(item.college.state)} &bull; ${detectCollegeType(item.college.name, item.college.fees)}</div>
+                  </td>
+                  <td>
+                    <span class="pm-tier-badge pm-tier-${item.tier}">
+                      ${item.tier.toUpperCase()}
+                    </span>
+                  </td>
+                  <td style="font-weight:700; color:var(--pm-purple-primary);">${formatFees(item.college.fees)}</td>
+                  <td style="font-size:11.5px; color:var(--pm-text-secondary);">${escapeHtml(item.reason)}</td>
+                </tr>
+              `).join("")}
+            </tbody>
+          </table>
+        `;
+      }
+    }
+
+    modal.classList.add("open");
+    modal.style.display = "flex";
+    document.body.style.overflow = "hidden";
+  };
+
+  window.pmCloseSmartBuilderModal = function() {
+    const modal = document.getElementById("pmSmartBuilderModal");
+    if (modal) {
+      modal.classList.remove("open");
+      modal.style.display = "none";
+    }
+    document.body.style.overflow = "";
+  };
+
+  window.pmApplySmartSuggestions = async function(mode) {
+    if (!smartSuggestionsCache || smartSuggestionsCache.length === 0) {
+      alert("No suggestions available to apply.");
+      return;
+    }
+
+    pushUndoSnapshot();
+
+    if (mode === "replace") {
+      if (state.preferences.length > 0 && !confirm("This will replace your current preference list with the newly generated draft choices. Proceed?")) {
+        return;
+      }
+      state.preferences = smartSuggestionsCache.map(s => s.college);
+      smartSuggestionsCache.forEach(s => {
+        state.customTiers[String(s.college.id)] = s.tier;
+      });
+    } else {
+      // Merge
+      const existingIds = new Set(state.preferences.map(p => String(p.id)));
+      smartSuggestionsCache.forEach(s => {
+        if (!existingIds.has(String(s.college.id))) {
+          state.preferences.push(s.college);
+          state.customTiers[String(s.college.id)] = s.tier;
+        }
+      });
+    }
+
+    window.pmCloseSmartBuilderModal();
+    renderAllPanels();
+    await syncActiveListWithDB();
+  };
+
+  // =========================================================================
+  // PRODUCTION AUTO-GENERATE PREFERENCE LIST WIZARD (MULTI-STEP ENGINE)
+  // =========================================================================
+
+  const wizardState = {
+    currentStep: 1,
+    profile: {
+      examYear: "2026",
+      rank: 0,
+      score: 0,
+      category: "General",
+      catRank: 0,
+      domicile: "Rajasthan",
+      course: "MBBS",
+      pathway: "All"
+    },
+    constraints: {
+      preferredStates: [], // empty = all
+      typesAllowed: ["Govt", "AIIMS / Central"],
+      maxFees: 200000,
+      bondPreference: "All",
+      choiceLimit: 35,
+      orderingStrategy: "balanced"
+    },
+    generatedChoices: [], // Array of { college, tier, reason, closingRank, fee, isDomicile, isCentral }
+    reviewSearchQuery: ""
+  };
+
+  // Open the wizard modal and prefill candidate state
+  window.pmOpenAutoGenerateWizard = function() {
+    let modal = document.getElementById("pmAutoGenerateWizardModal");
+    if (!modal) return;
+    if (modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
+    }
+
+    // Prefill from current user details
+    const user = state.userDetails || {};
+    const rankEl = document.getElementById("pmWizRank");
+    if (rankEl) rankEl.value = user.rank && user.rank > 0 ? user.rank : "";
+
+    const scoreEl = document.getElementById("pmWizScore");
+    if (scoreEl) scoreEl.value = user.score && user.score > 0 ? user.score : "";
+
+    const catEl = document.getElementById("pmWizCategory");
+    if (catEl) catEl.value = user.category || "General";
+
+    const domEl = document.getElementById("pmWizDomicile");
+    if (domEl) domEl.value = normalizeState(user.domicile || "Rajasthan");
+
+    const courseEl = document.getElementById("pmWizCourse");
+    if (courseEl) courseEl.value = user.course || "MBBS";
+
+    const feeSlider = document.getElementById("pmWizFeeSlider");
+    const feeVal = document.getElementById("pmWizFeeVal");
+    const initialBudget = Number(user.annualBudget) || 200000;
+    if (feeSlider) feeSlider.value = initialBudget >= 2500000 ? 2500000 : initialBudget;
+    if (feeVal) feeVal.textContent = initialBudget >= 2500000 ? "No Limit (Any Budget)" : formatFees(initialBudget);
+
+    // Initial state preferences: preselect candidate domicile if available
+    wizardState.constraints.preferredStates = user.domicile ? [normalizeState(user.domicile)] : [];
+    renderWizardStateTags();
+
+    // Reset to Step 1
+    pmWizGoToStep(1);
+
+    modal.classList.add("open");
+    modal.style.display = "flex";
+    document.body.style.overflow = "hidden";
+  };
+
+  window.pmCloseAutoGenerateWizard = function() {
+    const modal = document.getElementById("pmAutoGenerateWizardModal");
+    if (modal) {
+      modal.classList.remove("open");
+      modal.style.display = "none";
+    }
+    document.body.style.overflow = "";
+  };
+
+  // Step Navigator (1 -> 2 -> 3)
+  function pmWizGoToStep(stepNum) {
+    wizardState.currentStep = stepNum;
+
+    // Update Stepper indicators
+    for (let i = 1; i <= 3; i++) {
+      const stepEl = document.getElementById(`pmWizStepIndicator${i}`);
+      const paneEl = document.getElementById(`pmWizardPane${i}`);
+      if (stepEl) {
+        stepEl.classList.toggle("active", i === stepNum);
+        stepEl.classList.toggle("completed", i < stepNum);
+      }
+      if (paneEl) {
+        paneEl.classList.toggle("active", i === stepNum);
+      }
+    }
+
+    const conn1 = document.getElementById("pmWizConnector1");
+    const conn2 = document.getElementById("pmWizConnector2");
+    if (conn1) conn1.classList.toggle("completed", stepNum > 1);
+    if (conn2) conn2.classList.toggle("completed", stepNum > 2);
+
+    // Footer buttons visibility
+    const backBtn = document.getElementById("pmWizBackBtn");
+    const contBtn = document.getElementById("pmWizContinueBtn");
+    const finalActions = document.getElementById("pmWizFinalActions");
+
+    if (backBtn) backBtn.style.display = stepNum > 1 ? "inline-block" : "none";
+    if (contBtn) {
+      contBtn.style.display = stepNum < 3 ? "inline-block" : "none";
+      contBtn.innerHTML = stepNum === 2 ? 'Generate Preferences &rarr;' : 'Continue &rarr;';
+    }
+    if (finalActions) finalActions.style.display = stepNum === 3 ? "flex" : "none";
+  }
+
+  window.pmWizBack = function() {
+    if (wizardState.currentStep > 1) {
+      pmWizGoToStep(wizardState.currentStep - 1);
+    }
+  };
+
+  window.pmWizContinue = function() {
+    if (wizardState.currentStep === 1) {
+      // Validate Step 1
+      const rankInput = document.getElementById("pmWizRank");
+      const rankVal = Number(rankInput ? rankInput.value : 0);
+      if (!rankVal || rankVal <= 0 || isNaN(rankVal)) {
+        alert("Please enter a valid All India Rank (AIR) to calibrate historical closing cutoffs.");
+        if (rankInput) rankInput.focus();
+        return;
+      }
+
+      wizardState.profile.rank = rankVal;
+      wizardState.profile.score = Number(document.getElementById("pmWizScore")?.value) || 0;
+      wizardState.profile.category = document.getElementById("pmWizCategory")?.value || "General";
+      wizardState.profile.catRank = Number(document.getElementById("pmWizCatRank")?.value) || 0;
+      wizardState.profile.domicile = document.getElementById("pmWizDomicile")?.value || "Rajasthan";
+      wizardState.profile.course = document.getElementById("pmWizCourse")?.value || "MBBS";
+      wizardState.profile.examYear = document.getElementById("pmWizExamYear")?.value || "2026";
+      wizardState.profile.pathway = document.getElementById("pmWizPathway")?.value || "All";
+
+      pmWizGoToStep(2);
+    } else if (wizardState.currentStep === 2) {
+      // Validate Step 2: Types Allowed
+      const govt = document.getElementById("pmWizTypeGovt")?.checked;
+      const aiims = document.getElementById("pmWizTypeAiims")?.checked;
+      const pvt = document.getElementById("pmWizTypePrivate")?.checked;
+      const deemed = document.getElementById("pmWizTypeDeemed")?.checked;
+
+      const types = [];
+      if (govt) types.push("Govt");
+      if (aiims) types.push("AIIMS / Central");
+      if (pvt) types.push("Private");
+      if (deemed) types.push("Deemed University");
+
+      if (types.length === 0) {
+        alert("Please check at least one institution type (e.g. Government or AIIMS).");
+        return;
+      }
+
+      wizardState.constraints.typesAllowed = types;
+      const feeVal = Number(document.getElementById("pmWizFeeSlider")?.value) || 200000;
+      wizardState.constraints.maxFees = feeVal >= 2500000 ? Infinity : feeVal;
+      wizardState.constraints.bondPreference = document.getElementById("pmWizBond")?.value || "All";
+      wizardState.constraints.choiceLimit = Number(document.getElementById("pmWizChoiceLimit")?.value) || 35;
+
+      // Run generation engine
+      runAutoGenerationEngine();
+
+      // Render Review Step
+      renderWizardReviewStep();
+
+      pmWizGoToStep(3);
+    }
+  };
+
+  // State tags in Step 2
+  function renderWizardStateTags() {
+    const container = document.getElementById("pmWizStateTagsContainer");
+    if (!container) return;
+
+    const selected = wizardState.constraints.preferredStates || [];
+    container.innerHTML = ALL_INDIAN_STATES.map(st => {
+      const isSel = selected.includes(st);
+      return `
+        <span class="pm-state-tag ${isSel ? 'selected' : ''}" onclick="window.pmWizToggleState('${escapeHtml(st)}')">
+          ${isSel ? '<i class="fas fa-check" style="font-size:9px;"></i>' : ''} ${escapeHtml(st)}
+        </span>
+      `;
+    }).join("");
+
+    const textEl = document.getElementById("pmWizAllStatesText");
+    if (textEl) {
+      textEl.textContent = selected.length === 0 ? "Select All States" : "Clear All States";
+    }
+  }
+
+  window.pmWizToggleState = function(st) {
+    const arr = wizardState.constraints.preferredStates;
+    const idx = arr.indexOf(st);
+    if (idx === -1) arr.push(st);
+    else arr.splice(idx, 1);
+    renderWizardStateTags();
+  };
+
+  window.pmWizToggleAllStates = function() {
+    if (wizardState.constraints.preferredStates.length === 0) {
+      wizardState.constraints.preferredStates = [...ALL_INDIAN_STATES];
+    } else {
+      wizardState.constraints.preferredStates = [];
+    }
+    renderWizardStateTags();
+  };
+
+  window.pmWizOnFeeSlider = function(val) {
+    const num = Number(val);
+    const label = document.getElementById("pmWizFeeVal");
+    if (label) {
+      label.textContent = num >= 2500000 ? "No Limit (Any Budget)" : formatFees(num);
+    }
+  };
+
+  window.pmWizSelectStrategy = function(stratName) {
+    wizardState.constraints.orderingStrategy = stratName;
+    document.querySelectorAll(".pm-strategy-card").forEach(c => {
+      c.classList.toggle("selected", c.getAttribute("data-strategy") === stratName);
+    });
+  };
+
+  // Deterministic Recommendation & Cutoff Comparison Engine
+  function runAutoGenerationEngine() {
+    if (!state.allColleges || state.allColleges.length === 0) {
+      wizardState.generatedChoices = [];
+      return;
+    }
+
+    const { profile, constraints } = wizardState;
+    const rank = Number(profile.rank) || 0;
+    const cat = profile.category || "General";
+    const domicile = normalizeState(profile.domicile || "Rajasthan").toLowerCase();
+    const course = (profile.course || "MBBS").toUpperCase();
+    const pathway = profile.pathway || "All";
+    const preferredStates = (constraints.preferredStates || []).map(s => s.toLowerCase());
+    const typesAllowed = constraints.typesAllowed || ["Govt", "AIIMS / Central"];
+    const maxFee = constraints.maxFees;
+    const bondPref = constraints.bondPreference;
+    const limit = constraints.choiceLimit || 35;
+    const strategy = constraints.orderingStrategy || "balanced";
+
+    // 1. Initial Filtering by Verified Dimensions
+    const pool = state.allColleges.filter(col => {
+      // Course matching
+      const colCourse = detectCourseType(col.name).toUpperCase();
+      if (course !== "ALL" && colCourse !== course) return false;
+
+      // Institution type matching
+      const cType = detectCollegeType(col.name, col.fees);
+      const matchesType = typesAllowed.some(t => {
+        if (t === "Govt" && cType.includes("Govt")) return true;
+        if (t === "AIIMS / Central" && cType === "AIIMS / Central") return true;
+        if (t === "Private" && cType === "Private") return true;
+        if (t === "Deemed University" && cType === "Deemed University") return true;
+        return false;
+      });
+      if (!matchesType) return false;
+
+      // State matching
+      if (preferredStates.length > 0) {
+        const colState = normalizeState(col.state).toLowerCase();
+        if (!preferredStates.includes(colState)) return false;
+      }
+
+      // Fee capacity
+      if (Number(col.fees) > maxFee) return false;
+
+      // Rural Bond preference
+      if (bondPref === "No Bond") {
+        if (detectBondTerm(col.bond) !== "No Bond") return false;
+      } else if (bondPref === "1 Year") {
+        if (detectBondTerm(col.bond) === "2+ Years") return false;
+      }
+
+      // Counselling pathway compatibility
+      if (pathway !== "All") {
+        const auth = detectCounsellingAuthority(col);
+        if (auth !== pathway) return false;
+      }
+
+      return true;
+    });
+
+    // 2. Benchmarking & Evidence-Based Categorization
+    const scoredCandidates = pool.map(col => {
+      const benchmark = getCutoffBenchmark(col);
+      const fee = Number(col.fees) || 0;
+      const colState = normalizeState(col.state).toLowerCase();
+      const isDomicile = colState === domicile;
+      const cType = detectCollegeType(col.name, col.fees);
+
+      // Category adjustment multipliers based on MCC UG historical ratios
+      let categoryMultiplier = 1.0;
+      if (cat === "OBC") categoryMultiplier = 1.06;
+      else if (cat === "EWS") categoryMultiplier = 1.08;
+      else if (cat === "SC") categoryMultiplier = 2.25;
+      else if (cat === "ST") categoryMultiplier = 3.10;
+
+      const adjustedClosingRank = Math.round(benchmark.closingRankGen * categoryMultiplier);
+
+      // Classification into Dream, Target, Backup
+      let tier = "target";
+      let reason = "";
+
+      if (cType === "AIIMS / Central" || rank <= adjustedClosingRank * 0.8) {
+        tier = "dream";
+        reason = cType === "AIIMS / Central"
+          ? "Premier Central Institute — Exceptional clinical exposure with nominal fees"
+          : "Ambitious Dream Choice with high national cutoff prestige";
+      } else if (rank > adjustedClosingRank * 0.8 && rank <= adjustedClosingRank * 1.35) {
+        tier = "target";
+        reason = isDomicile
+          ? `Top Medical College in your Domicile State (${profile.domicile} Quota)`
+          : `Competitive Target College strictly matching your NEET rank bracket`;
+      } else {
+        tier = "backup";
+        reason = `Historically Safe Cutoff within your tuition capacity (${formatFees(fee)}/yr)`;
+      }
+
+      if (detectBondTerm(col.bond) === "No Bond") {
+        reason += " | No Rural Bond";
+      }
+
+      return {
+        college: col,
+        tier,
+        reason,
+        closingRank: adjustedClosingRank,
+        fee,
+        isDomicile,
+        isCentral: cType === "AIIMS / Central"
+      };
+    });
+
+    // 3. Strategy Arrangement
+    let arranged = [];
+
+    if (strategy === "balanced") {
+      const dreams = scoredCandidates.filter(c => c.tier === "dream").sort((a, b) => a.closingRank - b.closingRank);
+      const targets = scoredCandidates.filter(c => c.tier === "target").sort((a, b) => Math.abs(a.closingRank - rank) - Math.abs(b.closingRank - rank));
+      const backups = scoredCandidates.filter(c => c.tier === "backup").sort((a, b) => a.fee - b.fee);
+
+      const dreamLimit = Math.max(3, Math.round(limit * 0.25));
+      const targetLimit = Math.max(6, Math.round(limit * 0.50));
+      const backupLimit = limit - dreamLimit - targetLimit;
+
+      arranged = [
+        ...dreams.slice(0, dreamLimit),
+        ...targets.slice(0, targetLimit),
+        ...backups.slice(0, Math.max(backupLimit, 4))
+      ];
+
+      // Fill remaining slots if needed
+      if (arranged.length < limit) {
+        scoredCandidates.forEach(c => {
+          if (!arranged.some(a => a.college.id === c.college.id) && arranged.length < limit) {
+            arranged.push(c);
+          }
+        });
+      }
+    } else if (strategy === "preference_first") {
+      // Domicile state & AIIMS first, then rank sorted
+      arranged = scoredCandidates.sort((a, b) => {
+        if (a.isCentral !== b.isCentral) return a.isCentral ? -1 : 1;
+        if (a.isDomicile !== b.isDomicile) return a.isDomicile ? -1 : 1;
+        return a.closingRank - b.closingRank;
+      }).slice(0, limit);
+    } else if (strategy === "budget_first") {
+      // Lowest fees first
+      arranged = scoredCandidates.sort((a, b) => a.fee - b.fee).slice(0, limit);
+    } else if (strategy === "cutoff_first") {
+      // Strict closing rank ascending
+      arranged = scoredCandidates.sort((a, b) => a.closingRank - b.closingRank).slice(0, limit);
+    }
+
+    wizardState.generatedChoices = arranged;
+    wizardState.reviewSearchQuery = "";
+  }
+
+  function renderWizardReviewStep() {
+    const list = wizardState.generatedChoices || [];
+    const metricsContainer = document.getElementById("pmWizMetricsContainer");
+
+    const dreamCount = list.filter(c => c.tier === "dream").length;
+    const targetCount = list.filter(c => c.tier === "target").length;
+    const backupCount = list.filter(c => c.tier === "backup").length;
+    const avgFee = list.length > 0 ? Math.round(list.reduce((sum, c) => sum + c.fee, 0) / list.length) : 0;
+    const uniqueStates = new Set(list.map(c => normalizeState(c.college.state))).size;
+
+    if (metricsContainer) {
+      metricsContainer.innerHTML = `
+        <div class="pm-metric-box">
+          <div class="pm-metric-val" style="color:#581C87;">${list.length}</div>
+          <div class="pm-metric-lbl">Total Choices</div>
+        </div>
+        <div class="pm-metric-box">
+          <div class="pm-metric-val" style="color:#7E22CE;">${dreamCount}</div>
+          <div class="pm-metric-lbl">★ Dream (25%)</div>
+        </div>
+        <div class="pm-metric-box">
+          <div class="pm-metric-val" style="color:#1D4ED8;">${targetCount}</div>
+          <div class="pm-metric-lbl">🎯 Target (50%)</div>
+        </div>
+        <div class="pm-metric-box">
+          <div class="pm-metric-val" style="color:#047857;">${backupCount}</div>
+          <div class="pm-metric-lbl">🛡️ Backup (25%)</div>
+        </div>
+        <div class="pm-metric-box">
+          <div class="pm-metric-val" style="color:#D97706;">${formatFees(avgFee)}</div>
+          <div class="pm-metric-lbl">Avg Annual Fee</div>
+        </div>
+        <div class="pm-metric-box">
+          <div class="pm-metric-val">${uniqueStates}</div>
+          <div class="pm-metric-lbl">States Covered</div>
+        </div>
+      `;
+    }
+
+    renderWizardReviewTable();
+  }
+
+  function renderWizardReviewTable() {
+    const tableContainer = document.getElementById("pmWizReviewTableContainer");
+    if (!tableContainer) return;
+
+    const q = (wizardState.reviewSearchQuery || "").trim().toLowerCase();
+    let displayList = wizardState.generatedChoices.map((c, originalIndex) => ({ ...c, originalIndex }));
+
+    if (q) {
+      displayList = displayList.filter(item => {
+        const name = (item.college.name || "").toLowerCase();
+        const st = (item.college.state || "").toLowerCase();
+        return name.includes(q) || st.includes(q);
+      });
+    }
+
+    if (displayList.length === 0) {
+      tableContainer.innerHTML = `
+        <div style="text-align:center; padding:32px 10px; color:var(--pm-text-muted); font-size:13px;">
+          No generated choices match "${escapeHtml(wizardState.reviewSearchQuery)}".
+        </div>
+      `;
+      return;
+    }
+
+    tableContainer.innerHTML = `
+      <table class="pm-smart-preview-table" style="font-size:12px;">
+        <thead>
+          <tr>
+            <th style="width:34px; text-align:center;">#</th>
+            <th>College Name & State</th>
+            <th style="width:95px;">Classification</th>
+            <th style="width:110px;">Annual Fee</th>
+            <th style="width:110px;">Cutoff Benchmark</th>
+            <th>Why This College Is Included</th>
+            <th style="width:40px; text-align:center;">Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${displayList.map((item, idx) => `
+            <tr>
+              <td style="font-weight:800; text-align:center; color:var(--pm-purple-primary);">${item.originalIndex + 1}</td>
+              <td>
+                <div style="font-weight:700; color:#0F172A;">${escapeHtml(item.college.name)}</div>
+                <div style="font-size:11px; color:#64748B;">
+                  ${escapeHtml(item.college.state)} &bull; ${detectCollegeType(item.college.name, item.college.fees)} &bull; ${detectCourseType(item.college.name)}
+                </div>
+              </td>
+              <td>
+                <span class="pm-tier-badge pm-tier-${item.tier}">
+                  ${item.tier === 'dream' ? '★ DREAM' : (item.tier === 'target' ? '🎯 TARGET' : '🛡️ BACKUP')}
+                </span>
+              </td>
+              <td style="font-weight:700; color:var(--pm-purple-dark);">${formatFees(item.college.fees)}</td>
+              <td style="font-size:11px; color:#475569;">
+                AIR ~${item.closingRank.toLocaleString("en-IN")}<br>
+                <span style="font-size:10px; color:#94A3B8;">MCC Round 1-3</span>
+              </td>
+              <td style="font-size:11.5px; color:#475569; line-height:1.4;">${escapeHtml(item.reason)}</td>
+              <td style="text-align:center;">
+                <button type="button" class="pm-action-btn delete" onclick="window.pmWizRemoveItem(${item.originalIndex})" title="Remove choice from preview">
+                  <i class="fas fa-trash-alt"></i>
+                </button>
+              </td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
+  window.pmWizFilterGenerated = function(val) {
+    wizardState.reviewSearchQuery = val;
+    renderWizardReviewTable();
+  };
+
+  window.pmWizRemoveItem = function(index) {
+    if (index >= 0 && index < wizardState.generatedChoices.length) {
+      wizardState.generatedChoices.splice(index, 1);
+      renderWizardReviewStep();
+    }
+  };
+
+  window.pmWizSaveAsNewList = async function() {
+    if (wizardState.generatedChoices.length === 0) {
+      alert("No choices to save. Please adjust filters and generate a list.");
+      return;
+    }
+
+    const defaultName = `Auto-Generated Plan (${wizardState.profile.course})`;
+    const name = prompt("Enter a name for your new preference list:", defaultName);
+    if (!name || !name.trim()) return;
+
+    const collegesToSave = wizardState.generatedChoices.map(c => c.college);
+
+    try {
+      if (window.supabaseClient && state.userMobile) {
+        const { data, error } = await window.supabaseClient
+          .from("preference_maker_lists")
+          .insert({
+            mobile: state.userMobile,
+            list_name: name.trim(),
+            colleges: collegesToSave
+          })
+          .select("*")
+          .single();
+
+        if (error) throw error;
+        state.lists.push(data);
+        state.activeListId = data.id;
+        state.preferences = collegesToSave;
+      } else {
+        const fakeId = Date.now();
+        const newList = { id: fakeId, list_name: name.trim(), colleges: collegesToSave };
+        state.lists.push(newList);
+        state.activeListId = fakeId;
+        state.preferences = collegesToSave;
+      }
+
+      // Assign custom tiers
+      wizardState.generatedChoices.forEach(c => {
+        state.customTiers[String(c.college.id)] = c.tier;
+      });
+
+      window.pmCloseAutoGenerateWizard();
+      updateListSelectorUI();
+      renderAllPanels();
+      await syncActiveListWithDB();
+
+      alert(`Success! Created new preference list: "${name.trim()}" with ${collegesToSave.length} balanced choices.`);
+    } catch (err) {
+      alert("Failed to save as new list: " + err.message);
+    }
+  };
+
+  window.pmWizReplaceCurrentList = async function() {
+    if (wizardState.generatedChoices.length === 0) {
+      alert("No choices to save. Please adjust filters and generate a list.");
+      return;
+    }
+
+    const active = state.lists.find(l => l.id === state.activeListId);
+    const activeName = active?.list_name || "Active List";
+
+    const msg = `Are you sure you want to replace all ${state.preferences.length} choices in "${activeName}" with these ${wizardState.generatedChoices.length} generated choices?\n\n(Your previous choices will be preserved in Undo history)`;
+    if (!confirm(msg)) {
+      return;
+    }
+
+    pushUndoSnapshot();
+
+    state.preferences = wizardState.generatedChoices.map(c => c.college);
+    wizardState.generatedChoices.forEach(c => {
+      state.customTiers[String(c.college.id)] = c.tier;
+    });
+
+    window.pmCloseAutoGenerateWizard();
+    renderAllPanels();
+    await syncActiveListWithDB();
+
+    alert(`Success! Updated "${activeName}" with ${state.preferences.length} generated choices.`);
+  };
+
   // Filter Event Handlers
   window.pmOnSearchChange = function(val) {
     state.filters.search = val;
+    renderFilterChips();
     renderCatalogSidebar();
   };
 
@@ -1918,6 +3429,7 @@
     if (idx === -1) state.filters.selectedStates.push(st);
     else state.filters.selectedStates.splice(idx, 1);
     populateStateFilterTags();
+    renderFilterChips();
     renderCatalogSidebar();
   };
 
@@ -1928,16 +3440,31 @@
       state.filters.selectedStates = [];
     }
     populateStateFilterTags();
+    renderFilterChips();
     renderCatalogSidebar();
   };
 
   window.pmOnCourseFilterChange = function(val) {
     state.filters.course = val;
+    renderFilterChips();
     renderCatalogSidebar();
   };
 
   window.pmOnTypeFilterChange = function(val) {
     state.filters.collegeType = val;
+    renderFilterChips();
+    renderCatalogSidebar();
+  };
+
+  window.pmOnAuthorityFilterChange = function(val) {
+    state.filters.authority = val;
+    renderFilterChips();
+    renderCatalogSidebar();
+  };
+
+  window.pmOnBondFilterChange = function(val) {
+    state.filters.bond = val;
+    renderFilterChips();
     renderCatalogSidebar();
   };
 
@@ -1948,6 +3475,7 @@
       label.textContent = num >= 2500000 ? "No Limit" : formatFees(num);
     }
     state.filters.maxFees = num >= 2500000 ? "" : num;
+    renderFilterChips();
     renderCatalogSidebar();
   };
 
@@ -1956,29 +3484,72 @@
     renderCatalogSidebar();
   };
 
+  window.pmRemoveFilterChip = function(key) {
+    if (key === "search") {
+      state.filters.search = "";
+      const el = document.getElementById("pmSearchInput");
+      if (el) el.value = "";
+    } else if (key === "states") {
+      state.filters.selectedStates = [];
+      populateStateFilterTags();
+    } else if (key === "course") {
+      state.filters.course = "All";
+      const el = document.getElementById("pmCourseFilter");
+      if (el) el.value = "All";
+    } else if (key === "collegeType") {
+      state.filters.collegeType = "All";
+      const el = document.getElementById("pmTypeFilter");
+      if (el) el.value = "All";
+    } else if (key === "authority") {
+      state.filters.authority = "All";
+      const el = document.getElementById("pmAuthorityFilter");
+      if (el) el.value = "All";
+    } else if (key === "bond") {
+      state.filters.bond = "All";
+      const el = document.getElementById("pmBondFilter");
+      if (el) el.value = "All";
+    } else if (key === "maxFees") {
+      state.filters.maxFees = "";
+      const el = document.getElementById("pmFeeSlider");
+      if (el) el.value = 2500000;
+      const valEl = document.getElementById("pmFeeSliderVal");
+      if (valEl) valEl.textContent = "No Limit";
+    }
+    renderFilterChips();
+    renderCatalogSidebar();
+  };
+
   window.pmResetFilters = function() {
     state.filters.search = "";
     state.filters.selectedStates = [];
     state.filters.course = "All";
     state.filters.collegeType = "All";
+    state.filters.authority = "All";
+    state.filters.bond = "All";
     state.filters.maxFees = "";
     state.filters.sortBy = "default";
 
     const searchInput = document.getElementById("pmSearchInput");
     const courseSelect = document.getElementById("pmCourseFilter");
     const typeSelect = document.getElementById("pmTypeFilter");
+    const authSelect = document.getElementById("pmAuthorityFilter");
+    const bondSelect = document.getElementById("pmBondFilter");
     const feeSlider = document.getElementById("pmFeeSlider");
     const sortSelect = document.getElementById("pmSortSelect");
 
     if (searchInput) searchInput.value = "";
     if (courseSelect) courseSelect.value = "All";
     if (typeSelect) typeSelect.value = "All";
+    if (authSelect) authSelect.value = "All";
+    if (bondSelect) bondSelect.value = "All";
     if (feeSlider) feeSlider.value = 2500000;
     if (sortSelect) sortSelect.value = "default";
 
     populateStateFilterTags();
+    renderFilterChips();
     renderCatalogSidebar();
   };
+
 
   // Tab & Mobile Navigation Handlers
   window.pmSwitchInspectorTab = function(tab) {
@@ -1997,6 +3568,15 @@
 
     const workspace = document.querySelector(".pm-workspace");
     if (workspace) workspace.setAttribute("data-active-tab", tab);
+
+    // Smooth scroll to sticky mobile nav or top of workspace on small screens
+    const nav = document.querySelector(".pm-mobile-nav");
+    if (nav && window.innerWidth <= 1080) {
+      const navTop = nav.getBoundingClientRect().top + window.scrollY - 80;
+      if (window.scrollY > navTop) {
+        window.scrollTo({ top: Math.max(0, navTop), behavior: "smooth" });
+      }
+    }
   };
 
   window.pmShowRecommendationsTab = function() {
