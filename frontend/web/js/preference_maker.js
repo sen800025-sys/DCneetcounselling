@@ -909,14 +909,11 @@
               <button class="pm-btn-icon" onclick="window.pmCreateNewList()" title="Create New Preference List">
                 <i class="fas fa-plus"></i> New List
               </button>
-              <button class="pm-btn-icon" onclick="window.pmDuplicateList()" title="Duplicate Current List">
-                <i class="fas fa-copy"></i> Duplicate
-              </button>
               <button class="pm-btn-icon" onclick="window.pmRenameList()" title="Rename Current List">
                 <i class="fas fa-edit"></i> Rename
               </button>
               <button class="pm-btn-icon" onclick="window.pmDeleteList()" title="Delete Current List" style="color:var(--pm-danger);">
-                <i class="fas fa-trash-alt"></i>
+                <i class="fas fa-trash-alt"></i> Delete
               </button>
             </div>
             <div class="pm-save-status saved" id="pmSaveStatusBadge">
@@ -2167,7 +2164,7 @@
     state.comparisonList = state.comparisonList.filter(c => Number(c.id) !== Number(id));
     renderInspectorPanel();
     const modal = document.getElementById("pmCompareModal");
-    if (modal && modal.style.display !== "none") window.pmOpenCompareModal();
+    if (modal && modal.classList.contains("open")) window.pmOpenCompareModal();
   };
 
   window.pmClearCompare = function() {
@@ -2247,24 +2244,57 @@
         </tbody>
       </table>
     `;
-    modal.style.display = "flex";
+    if (modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
+    }
+    modal.classList.add("open");
+    modal.style.display = "";
+    document.body.style.overflow = "hidden";
   };
 
   window.pmCloseCompareModal = function() {
     const modal = document.getElementById("pmCompareModal");
-    if (modal) modal.style.display = "none";
+    if (modal) {
+      modal.classList.remove("open");
+      modal.style.display = "none";
+    }
+    document.body.style.overflow = "";
   };
 
   // Modals (Profile & Upgrade)
   window.pmOpenDetailsModal = function() {
-    const modal = document.getElementById("pmDetailsModal");
+    let modal = document.getElementById("pmDetailsModal");
     if (!modal) return;
+    if (modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
+    }
+
+    // Pre-populate form inputs
+    const nameInput = document.getElementById("pdfName");
+    if (nameInput) nameInput.value = state.userDetails.name && state.userDetails.name !== "Student" ? state.userDetails.name : "";
+    const scoreInput = document.getElementById("pdfScore");
+    if (scoreInput) scoreInput.value = state.userDetails.score || "";
+    const rankInput = document.getElementById("pdfRank");
+    if (rankInput) rankInput.value = state.userDetails.rank || "";
+    const catInput = document.getElementById("pdfCategory");
+    if (catInput) catInput.value = state.userDetails.category || "General";
+    const stateInput = document.getElementById("pdfState");
+    if (stateInput) stateInput.value = normalizeState(state.userDetails.domicile) || "Rajasthan";
+    const courseInput = document.getElementById("pdfCourse");
+    if (courseInput) courseInput.value = state.userDetails.course || "MBBS";
+    const mobileInput = document.getElementById("pdfMobileNum");
+    if (mobileInput) mobileInput.value = state.userMobile || state.userDetails.mobile || "";
+    const budgetInput = document.getElementById("pdfAnnualBudget");
+    if (budgetInput) budgetInput.value = state.userDetails.annualBudget || 200000;
+
     modal.classList.add("open");
+    document.body.style.overflow = "hidden";
   };
 
   window.pmCloseDetailsModal = function() {
     const modal = document.getElementById("pmDetailsModal");
     if (modal) modal.classList.remove("open");
+    document.body.style.overflow = "";
   };
 
   window.pmSaveDetailsForm = async function(e) {
@@ -2485,17 +2515,13 @@
 
   // Export 4: PDF Report Generator via jsPDF & AutoTable
   window.pmOpenDownloadModal = async function() {
-    if (!state.userDetails.name || state.userDetails.name === "Student") {
-      window.pmOpenDetailsModal();
-      return;
-    }
     await window.pmGeneratePDF();
   };
 
   window.pmGeneratePDF = async function() {
     const items = state.preferences || [];
     if (items.length === 0) {
-      alert("Your preference list is empty. Add colleges before downloading.");
+      alert("Your preference list is empty. Please add colleges to your list before downloading.");
       return;
     }
 
@@ -2504,7 +2530,12 @@
       return;
     }
 
-
+    const downloadBtn = document.querySelector('button[onclick*="pmOpenDownloadModal"]');
+    const origBtnHtml = downloadBtn ? downloadBtn.innerHTML : null;
+    if (downloadBtn) {
+      downloadBtn.disabled = true;
+      downloadBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating PDF...';
+    }
 
     try {
       const { jsPDF } = window.jspdf;
@@ -2523,7 +2554,7 @@
       doc.setFont("Helvetica", "normal");
       doc.setFontSize(9);
       doc.setTextColor(255, 195, 0); // Gold
-      doc.text("DC NEET COUNSELLING - OFFICIAL ADMISSION PLANNING REPORT", 14, 23);
+      doc.text("DC NEET COUNSELLING", 14, 23);
 
       const today = new Date().toLocaleDateString("en-IN", {
         day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit"
@@ -2548,7 +2579,7 @@
       doc.text("Candidate Name:", 18, 52);
       doc.setTextColor(15, 23, 42);
       doc.setFont("Helvetica", "bold");
-      doc.text(state.userDetails.name || "Student", 52, 52);
+      doc.text(state.userDetails.name || "Candidate", 52, 52);
 
       doc.setFont("Helvetica", "normal");
       doc.setTextColor(71, 85, 105);
@@ -2571,22 +2602,30 @@
       doc.setFont("Helvetica", "bold");
       doc.text(`${state.userDetails.category || "General"} | ${state.userDetails.domicile || "Rajasthan"}`, 148, 60);
 
-      // Table of Choices
+      // Safe PDF fee formatting: clean ASCII without unicode mojibake
+      const formatPdfFees = (val) => {
+        if (val === null || val === undefined || val === "" || Number(val) === 0) {
+          return "Govt Fee / Nominal";
+        }
+        const num = Number(val);
+        if (isNaN(num)) return "-";
+        return "Rs. " + num.toLocaleString("en-IN");
+      };
+
+      // Table of Choices (5 Columns: Choice #, College Name, State, Annual Tuition Fee, Bond Details)
       const tableData = items.map((col, idx) => {
-        const feas = evaluateFeasibility(col, state.userDetails.rank, state.userDetails.category);
         return [
           idx + 1,
-          col.name,
-          col.state,
-          formatFees(col.fees),
-          (col.bond || "No Bond").replace(/\r?\n/g, " "),
-          feas.label
+          col.name || "-",
+          col.state || "-",
+          formatPdfFees(col.fees),
+          (col.bond || "No Bond").replace(/\r?\n/g, " ").trim()
         ];
       });
 
       doc.autoTable({
         startY: 72,
-        head: [["#", "College Name", "State", "Annual Fee", "Bond Details", "Guidance"]],
+        head: [["#", "College Name", "State", "Annual Tuition Fee", "Bond & Service Details"]],
         body: tableData,
         theme: "striped",
         headStyles: {
@@ -2596,17 +2635,19 @@
           fontSize: 9
         },
         styles: {
-          fontSize: 8,
+          font: "helvetica",
+          fontStyle: "normal",
+          fontSize: 8.5,
           cellPadding: 3,
-          textColor: [15, 23, 42]
+          textColor: [15, 23, 42],
+          overflow: "linebreak"
         },
         columnStyles: {
-          0: { cellWidth: 10, halign: "center", fontStyle: "bold" },
-          1: { cellWidth: 70 },
-          2: { cellWidth: 26 },
-          3: { cellWidth: 26, fontStyle: "bold" },
-          4: { cellWidth: 32 },
-          5: { cellWidth: 22, halign: "center" }
+          0: { cellWidth: 12, halign: "center", fontStyle: "bold" },
+          1: { cellWidth: 78, halign: "left" },
+          2: { cellWidth: 28, halign: "left" },
+          3: { cellWidth: 32, halign: "right" },
+          4: { cellWidth: 32, halign: "left" }
         },
         margin: { left: 14, right: 14 }
       });
@@ -2630,6 +2671,11 @@
     } catch (pdfErr) {
       console.error("PDF generation error:", pdfErr);
       alert("Failed to generate PDF: " + pdfErr.message);
+    } finally {
+      if (downloadBtn && origBtnHtml) {
+        downloadBtn.disabled = false;
+        downloadBtn.innerHTML = origBtnHtml;
+      }
     }
   };
 
