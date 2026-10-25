@@ -1,8 +1,8 @@
 /* ── Section Transparency: Aggressive Override ──────────────── */
-section, 
-.page-section, 
-.main-content, 
-.container, 
+section:not(#section-preference-maker), 
+.page-section:not(#section-preference-maker), 
+.main-content:not(#section-preference-maker), 
+.container:not(#section-preference-maker *):not(.pm-container), 
 .hero, 
 .premium-news-section, 
 .services-section, 
@@ -13,28 +13,33 @@ section,
 .updates-section,
 .animated-feature-section,
 .wcu2-stats,
-[style*="background:#fff"],
-[style*="background: #fff"],
-[style*="background:#ffffff"],
-[style*="background: #ffffff"],
-[style*="background: white"],
-[style*="background:white"],
-[style*="background: #FAFAFA"],
-[style*="background: #F9F9F9"],
-[style*="background: #FFF3D6"] {
+body:not(.route-preference-maker) [style*="background:#fff"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
+body:not(.route-preference-maker) [style*="background: #fff"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
+body:not(.route-preference-maker) [style*="background:#ffffff"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
+body:not(.route-preference-maker) [style*="background: #ffffff"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
+body:not(.route-preference-maker) [style*="background: white"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
+body:not(.route-preference-maker) [style*="background:white"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
+body:not(.route-preference-maker) [style*="background: #FAFAFA"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
+body:not(.route-preference-maker) [style*="background: #F9F9F9"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
+body:not(.route-preference-maker) [style*="background: #FFF3D6"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *) {
     background: transparent !important;
     background-color: transparent !important;
 }
 
 /* ── Content Readability: Global Text Overrides ───────────── */
-body {
+body:not(.route-preference-maker) {
     color: #ffffff !important;
 }
 
-h1, h2, h3, h4, h5, h6, 
-.section-title, 
-.hero-title, 
-.card-title,
+body:not(.route-preference-maker) h1:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *),
+body:not(.route-preference-maker) h2:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *),
+body:not(.route-preference-maker) h3:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *),
+body:not(.route-preference-maker) h4:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *),
+body:not(.route-preference-maker) h5:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *),
+body:not(.route-preference-maker) h6:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *), 
+.section-title:not(#section-preference-maker *), 
+.hero-title:not(#section-preference-maker *), 
+.card-title:not(#section-preference-maker *),
 .trust-title,
 .stat-card h2,
 .step h3,
@@ -53,7 +58,9 @@ h1, h2, h3, h4, h5, h6,
     color: #ffffff !important;
 }
 
-p, span, li, 
+body:not(.route-preference-maker) p:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *), 
+body:not(.route-preference-maker) span:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *), 
+body:not(.route-preference-maker) li:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *), 
 .hero-subtitle, 
 .trust-subtitle, 
 .stat-card p, 

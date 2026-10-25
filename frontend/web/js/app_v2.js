@@ -251,6 +251,7 @@ window.navigate = function(route, isPopState) {
     var globalFooter = document.querySelector('footer');
     if (globalHeader) globalHeader.style.display = ''; // Make sure header is always shown
     if (route === 'preference-maker') {
+        document.body.classList.add('route-preference-maker');
         if (globalFooter) globalFooter.style.display = 'none';
         var pmEl = document.getElementById('section-preference-maker');
         if (pmEl) {
@@ -260,6 +261,7 @@ window.navigate = function(route, isPopState) {
             }
         }
     } else {
+        document.body.classList.remove('route-preference-maker');
         if (globalFooter) globalFooter.style.display = '';
     }
 

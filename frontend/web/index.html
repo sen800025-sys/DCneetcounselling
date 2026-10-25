@@ -57,7 +57,7 @@
   <!-- Deferred: Dashboard CSS (not needed for initial paint) -->
   <link rel="stylesheet" href="css/dashboard.min.css?v=2026.04.24.2" media="print" onload="this.media='all'" />
   <noscript><link rel="stylesheet" href="css/dashboard.min.css?v=2026.04.24.2" /></noscript>
-  <link rel="stylesheet" href="css/preference_maker.css?v=2026.08.04.1" />
+  <link rel="stylesheet" href="css/preference_maker.css?v=2026.10.25.2" />
 
   <!-- NProgress: loaded async -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/nprogress/0.2.0/nprogress.min.css" media="print" onload="this.media='all'" />
@@ -127,6 +127,11 @@
       var target = document.getElementById("section-" + baseRoute);
       if (target) {
         target.style.display = "block";
+        if (baseRoute === "preference-maker") {
+          document.body.classList.add("route-preference-maker");
+        } else {
+          document.body.classList.remove("route-preference-maker");
+        }
         if (!isPopState) {
           window.history.pushState(null, null, "#" + route);
         }
@@ -8457,7 +8462,7 @@
   <script defer src="js/app_v2.js?v=2026.05.31.3"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.6.0/jspdf.plugin.autotable.min.js"></script>
-  <script defer src="js/preference_maker.js?v=2026.08.05.2"></script>
+  <script defer src="js/preference_maker.js?v=2026.10.25.4"></script>
 
   <!-- Auth Popup Modal -->
   <div id="authModal" style="
@@ -12801,25 +12806,34 @@
     .updates-section,
     .animated-feature-section,
     .wcu2-stats,
-    [style*="background:#fff"],
-    [style*="background: #fff"],
-    [style*="background:#ffffff"],
-    [style*="background: #ffffff"],
-    [style*="background: white"],
-    [style*="background:white"],
-    [style*="background: #FAFAFA"],
-    [style*="background: #F9F9F9"],
-    [style*="background: #FFF3D6"] {
+    body:not(.route-preference-maker) [style*="background:#fff"],
+    body:not(.route-preference-maker) [style*="background: #fff"],
+    body:not(.route-preference-maker) [style*="background:#ffffff"],
+    body:not(.route-preference-maker) [style*="background: #ffffff"],
+    body:not(.route-preference-maker) [style*="background: white"],
+    body:not(.route-preference-maker) [style*="background:white"],
+    body:not(.route-preference-maker) [style*="background: #FAFAFA"],
+    body:not(.route-preference-maker) [style*="background: #F9F9F9"],
+    body:not(.route-preference-maker) [style*="background: #FFF3D6"] {
       background: transparent !important;
       background-color: transparent !important;
     }
 
     /* Force text to be readable */
-    #app-root h1, #app-root h2, #app-root h3, #app-root h4, #app-root h5, #app-root h6, 
-    #app-root .section-title, #app-root .hero-title, #app-root .card-title, #app-root .trust-title, #app-root .wcu2-heading,
+    #app-root h1:not(#section-preference-maker *), 
+    #app-root h2:not(#section-preference-maker *), 
+    #app-root h3:not(#section-preference-maker *), 
+    #app-root h4:not(#section-preference-maker *), 
+    #app-root h5:not(#section-preference-maker *), 
+    #app-root h6:not(#section-preference-maker *), 
+    #app-root .section-title, #app-root .hero-title:not(#section-preference-maker *), #app-root .card-title, #app-root .trust-title, #app-root .wcu2-heading,
     #app-root .ps-json-hl1, #app-root .ps-json-hl2, #app-root .eb-json-heading-1, #app-root .eb-json-heading-2,
     #app-root .ps-json-ctitle, #app-root .eb-json-feature-title, #app-root .rev-p-heading, #app-root .premium-news-title, #app-root .card-date,
-    #app-root p, #app-root span, #app-root li, #app-root a:not(.btn-book-counselling):not(.md-cta-btn), #app-root .wcu2-feat-text h4, #app-root .wcu2-stat-txt h4 {
+    #app-root p:not(#section-preference-maker *), 
+    #app-root span:not(#section-preference-maker *), 
+    #app-root li:not(#section-preference-maker *), 
+    #app-root a:not(.btn-book-counselling):not(.md-cta-btn):not(#section-preference-maker *), 
+    #app-root .wcu2-feat-text h4, #app-root .wcu2-stat-txt h4 {
       color: #ffffff !important;
     }
 
