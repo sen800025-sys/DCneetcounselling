@@ -5320,7 +5320,8 @@
           <path d="M980 -20 C 1100 180, 1300 120, 1480 260 L 1480 -20 Z" fill="#5b21b6" fill-opacity="0.22" />
           <path d="M880 920 C 1060 720, 1260 640, 1480 420 L 1480 920 Z" fill="#4c1d95" fill-opacity="0.28" />
           <!-- Thin golden curved decorative line near bottom-right -->
-          <path d="M1060 905 C 1190 830, 1270 740, 1445 685" stroke="url(#authGoldLine)" stroke-width="2.5" stroke-linecap="round" />
+          <path d="M1060 905 C 1190 830, 1270 740, 1445 685" stroke="url(#authGoldLine)" stroke-width="2.5"
+            stroke-linecap="round" />
           <!-- Static sparse ambient dots -->
           <circle cx="110" cy="280" r="3" fill="#fde047" fill-opacity="0.65" />
           <circle cx="165" cy="610" r="2.5" fill="#e9d5ff" fill-opacity="0.45" />
@@ -5427,7 +5428,8 @@
                 </linearGradient>
               </defs>
               <!-- Golden accent wave -->
-              <path d="M-8 0 C 56 68, 92 175, 86 300 C 80 420, 96 560, 74 720 L 100 720 L 100 0 Z" fill="url(#panelGoldRibbon)" />
+              <path d="M-8 0 C 56 68, 92 175, 86 300 C 80 420, 96 560, 74 720 L 100 720 L 100 0 Z"
+                fill="url(#panelGoldRibbon)" />
               <!-- Cream panel curved edge -->
               <path d="M18 0 C 74 76, 96 190, 90 315 C 84 440, 98 585, 78 720 L 100 720 L 100 0 Z" fill="#fffced" />
             </svg>
@@ -5437,12 +5439,12 @@
           <div class="auth-form-panel-wrap">
             <div class="auth-form-inner">
               <div id="pageAuthTabs" class="auth-tabs" role="tablist">
-                <button id="pageTabSignIn" type="button" role="tab" aria-selected="true"
-                  class="auth-tab-btn is-active" onclick="window.switchAuthTab(false)">
+                <button id="pageTabSignIn" type="button" role="tab" aria-selected="true" class="auth-tab-btn is-active"
+                  onclick="window.switchAuthTab(false)">
                   Sign In
                 </button>
-                <button id="pageTabSignUp" type="button" role="tab" aria-selected="false"
-                  class="auth-tab-btn" onclick="window.switchAuthTab(true)">
+                <button id="pageTabSignUp" type="button" role="tab" aria-selected="false" class="auth-tab-btn"
+                  onclick="window.switchAuthTab(true)">
                   Sign Up
                 </button>
               </div>
@@ -5457,7 +5459,8 @@
               <p id="pageAuthSubtitle" class="auth-subtitle">Your NEET counselling journey continues here.</p>
 
               <div id="pageAuthError" class="auth-alert auth-alert--error" role="alert" style="display: none;"></div>
-              <div id="pageAuthSuccess" class="auth-alert auth-alert--success" role="status" style="display: none;"></div>
+              <div id="pageAuthSuccess" class="auth-alert auth-alert--success" role="status" style="display: none;">
+              </div>
 
               <form id="pageAuthForm" onsubmit="
                     event.preventDefault();
@@ -5478,13 +5481,16 @@
 
                 <div class="auth-input-group">
                   <span class="auth-input-icon" aria-hidden="true"><i class="fa-regular fa-envelope"></i></span>
-                  <input type="email" id="pageAuthEmail" class="auth-input" placeholder="Email Address" autocomplete="email" required />
+                  <input type="email" id="pageAuthEmail" class="auth-input" placeholder="Email Address"
+                    autocomplete="email" required />
                 </div>
 
                 <div class="auth-input-group">
                   <span class="auth-input-icon" aria-hidden="true"><i class="fa-solid fa-lock"></i></span>
-                  <input type="password" id="pageAuthPassword" class="auth-input" placeholder="Password" autocomplete="current-password" required />
-                  <button type="button" class="auth-pass-toggle" onclick="window.toggleAuthPassword()" aria-label="Toggle password visibility">
+                  <input type="password" id="pageAuthPassword" class="auth-input" placeholder="Password"
+                    autocomplete="current-password" required />
+                  <button type="button" class="auth-pass-toggle" onclick="window.toggleAuthPassword()"
+                    aria-label="Toggle password visibility">
                     <i id="pageAuthPassIcon" class="fa-regular fa-eye-slash"></i>
                   </button>
                 </div>
@@ -5507,147 +5513,147 @@
                   Continue with Google
                 </button>
               </form>
-            <script>
-              window.handleEmailLogin = async function (e) {
-                if (e && e.preventDefault) e.preventDefault();
+              <script>
+                window.handleEmailLogin = async function (e) {
+                  if (e && e.preventDefault) e.preventDefault();
 
-                var btn = document.getElementById("pageAuthSubmitBtn");
-                var email = document
-                  .getElementById("pageAuthEmail")
-                  .value.trim()
-                  .toLowerCase();
-                var pass = document
-                  .getElementById("pageAuthPassword")
-                  .value.trim();
-                var nameInp = document.getElementById("pageAuthName");
-                var name = nameInp ? nameInp.value.trim() : "";
+                  var btn = document.getElementById("pageAuthSubmitBtn");
+                  var email = document
+                    .getElementById("pageAuthEmail")
+                    .value.trim()
+                    .toLowerCase();
+                  var pass = document
+                    .getElementById("pageAuthPassword")
+                    .value.trim();
+                  var nameInp = document.getElementById("pageAuthName");
+                  var name = nameInp ? nameInp.value.trim() : "";
 
-                var errBox = document.getElementById("pageAuthError");
-                var okBox = document.getElementById("pageAuthSuccess");
-                if (errBox) errBox.style.display = "none";
-                if (okBox) okBox.style.display = "none";
+                  var errBox = document.getElementById("pageAuthError");
+                  var okBox = document.getElementById("pageAuthSuccess");
+                  if (errBox) errBox.style.display = "none";
+                  if (okBox) okBox.style.display = "none";
 
-                if (!email || !pass) {
-                  if (errBox) {
-                    errBox.innerText =
-                      "Please enter both email and password.";
-                    errBox.style.display = "block";
-                  }
-                  return false;
-                }
-
-                if (btn) {
-                  btn.disabled = true;
-                  btn.innerHTML = '<span class="auth-btn-spinner" aria-hidden="true"></span><span>Connecting...</span>';
-                }
-
-                try {
-                  if (!window.supabaseClient) {
-                    throw new Error("Initializing connection... please wait.");
-                  }
-
-                  var client = window.supabaseClient;
-
-                  if (window._isSignUp) {
-                    console.log("SIGNUP STARTED");
-                    var signupPromise = client.auth.signUp({
-                      email: email,
-                      password: pass,
-                      options: {
-                        data: { full_name: name },
-                        emailRedirectTo: window.location.origin,
-                      },
-                    });
-
-                    var timeoutPromise = new Promise(function (_, reject) {
-                      setTimeout(function () { reject(new Error('NetworkError when attempting to fetch resource: Signup request timed out')); }, 15000);
-                    });
-
-                    var res = await Promise.race([signupPromise, timeoutPromise]);
-
-                    console.log("SIGNUP RESPONSE:", res.data);
-                    if (res.error) console.log("SIGNUP ERROR:", res.error);
-
-                    if (res.error) throw res.error;
-
-                    if (res.data && res.data.user) {
-                      setTimeout(() => { if (window.processReferralSignup) window.processReferralSignup(res.data.user, email, name); }, 500);
-                    }
-                    if (okBox) {
-                      okBox.innerText = "Success! You are now registered.";
-                      okBox.style.display = "block";
-                    }
-
-                    window.switchAuthTab(false);
-
-                    if (res.data && res.data.session) {
-                      if (window.updateNavForAuth) {
-                        window.updateNavForAuth(res.data.session);
-                      }
-
-                      setTimeout(function () {
-                        if (typeof window.loadReferralPageData === 'function') {
-                          window.loadReferralPageData();
-                        }
-                      }, 100);
-
-                      setTimeout(() => {
-                        window.location.hash = "dashboard";
-                      }, 500);
+                  if (!email || !pass) {
+                    if (errBox) {
+                      errBox.innerText =
+                        "Please enter both email and password.";
+                      errBox.style.display = "block";
                     }
                     return false;
-                  } else {
-                    var res = await client.auth.signInWithPassword({
-                      email: email,
-                      password: pass,
-                    });
-
-                    if (res.error) throw res.error;
-
-                    if (window.updateNavForAuth)
-                      window.updateNavForAuth(res.data.session);
-
-                    window.navigate("home");
-                    window.scrollTo(0, 0);
                   }
-                } catch (err) {
-                  console.error("SIGNUP FAILED:", err);
-                  if (errBox) {
-                    errBox.innerText =
-                      err.message || "Invalid login credentials.";
-                    errBox.style.display = "block";
-                  }
-                } finally {
+
                   if (btn) {
-                    btn.disabled = false;
-                    btn.innerHTML = (window._isSignUp ? "Sign Up" : "Sign In") + ' <span aria-hidden="true">&#8250;</span>';
+                    btn.disabled = true;
+                    btn.innerHTML = '<span class="auth-btn-spinner" aria-hidden="true"></span><span>Connecting...</span>';
                   }
-                }
-                return false;
-              };
 
-              window.googleLogin = async function () {
-                try {
-                  if (!window.supabaseClient) {
-                    throw new Error("Initializing connection... please wait.");
+                  try {
+                    if (!window.supabaseClient) {
+                      throw new Error("Initializing connection... please wait.");
+                    }
+
+                    var client = window.supabaseClient;
+
+                    if (window._isSignUp) {
+                      console.log("SIGNUP STARTED");
+                      var signupPromise = client.auth.signUp({
+                        email: email,
+                        password: pass,
+                        options: {
+                          data: { full_name: name },
+                          emailRedirectTo: window.location.origin,
+                        },
+                      });
+
+                      var timeoutPromise = new Promise(function (_, reject) {
+                        setTimeout(function () { reject(new Error('NetworkError when attempting to fetch resource: Signup request timed out')); }, 15000);
+                      });
+
+                      var res = await Promise.race([signupPromise, timeoutPromise]);
+
+                      console.log("SIGNUP RESPONSE:", res.data);
+                      if (res.error) console.log("SIGNUP ERROR:", res.error);
+
+                      if (res.error) throw res.error;
+
+                      if (res.data && res.data.user) {
+                        setTimeout(() => { if (window.processReferralSignup) window.processReferralSignup(res.data.user, email, name); }, 500);
+                      }
+                      if (okBox) {
+                        okBox.innerText = "Success! You are now registered.";
+                        okBox.style.display = "block";
+                      }
+
+                      window.switchAuthTab(false);
+
+                      if (res.data && res.data.session) {
+                        if (window.updateNavForAuth) {
+                          window.updateNavForAuth(res.data.session);
+                        }
+
+                        setTimeout(function () {
+                          if (typeof window.loadReferralPageData === 'function') {
+                            window.loadReferralPageData();
+                          }
+                        }, 100);
+
+                        setTimeout(() => {
+                          window.location.hash = "dashboard";
+                        }, 500);
+                      }
+                      return false;
+                    } else {
+                      var res = await client.auth.signInWithPassword({
+                        email: email,
+                        password: pass,
+                      });
+
+                      if (res.error) throw res.error;
+
+                      if (window.updateNavForAuth)
+                        window.updateNavForAuth(res.data.session);
+
+                      window.navigate("home");
+                      window.scrollTo(0, 0);
+                    }
+                  } catch (err) {
+                    console.error("SIGNUP FAILED:", err);
+                    if (errBox) {
+                      errBox.innerText =
+                        err.message || "Invalid login credentials.";
+                      errBox.style.display = "block";
+                    }
+                  } finally {
+                    if (btn) {
+                      btn.disabled = false;
+                      btn.innerHTML = (window._isSignUp ? "Sign Up" : "Sign In") + ' <span aria-hidden="true">&#8250;</span>';
+                    }
                   }
-                  var client = window.supabaseClient;
-                  var res = await client.auth.signInWithOAuth({
-                    provider: "google",
-                    options: {
-                      redirectTo: window.location.href
-                        .split("#")[0]
-                        .split("?")[0],
-                    },
-                  });
-                  if (res.error) throw res.error;
-                } catch (err) {
-                  alert(err.message);
-                }
-              };
-            </script>
+                  return false;
+                };
+
+                window.googleLogin = async function () {
+                  try {
+                    if (!window.supabaseClient) {
+                      throw new Error("Initializing connection... please wait.");
+                    }
+                    var client = window.supabaseClient;
+                    var res = await client.auth.signInWithOAuth({
+                      provider: "google",
+                      options: {
+                        redirectTo: window.location.href
+                          .split("#")[0]
+                          .split("?")[0],
+                      },
+                    });
+                    if (res.error) throw res.error;
+                  } catch (err) {
+                    alert(err.message);
+                  }
+                };
+              </script>
+            </div>
           </div>
-        </div>
       </section>
     </div>
 

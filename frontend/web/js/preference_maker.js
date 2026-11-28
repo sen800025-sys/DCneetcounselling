@@ -77,6 +77,7 @@
     },
 
     // Candidate Profile (Completely Free & Unrestricted for All Users)
+    userId: null,
     userMobile: null,
     planType: "pro",
     attemptsUsed: 0,
@@ -685,8 +686,8 @@
     }
 
     try {
-      // Ensure we have a valid mobile key linked to preference_maker_users
-      if (!state.userMobile && window._authUser) {
+      // Ensure we have a valid user_id / mobile key linked to preference_maker_users
+      if ((!state.userId || !state.userMobile) && window._authUser) {
         await loadUserPreferenceMakerData();
       }
 
@@ -694,19 +695,22 @@
 
       // If current list is a local-only placeholder (e.g. from initial load before auth), insert it into Supabase for this account
       if (!currentActive || currentActive.isLocal) {
-        if (!state.userMobile) {
+        if (!state.userId && !state.userMobile) {
           state.saveStatus = "saved";
           renderSaveStatus();
           return true;
         }
         const listName = currentActive?.list_name || "Default List";
+        const insertPayload = {
+          mobile: state.userMobile,
+          list_name: listName,
+          colleges: state.preferences
+        };
+        if (state.userId) insertPayload.user_id = state.userId;
+
         const { data: insertedList, error: insErr } = await window.supabaseClient
           .from("preference_maker_lists")
-          .insert({
-            mobile: state.userMobile,
-            list_name: listName,
-            colleges: state.preferences
-          })
+          .insert(insertPayload)
           .select("*")
           .single();
 
@@ -717,13 +721,19 @@
         state.activeListId = insertedList.id;
         updateListSelectorUI();
       } else {
-        const { error } = await window.supabaseClient
+        let updateQuery = window.supabaseClient
           .from("preference_maker_lists")
           .update({
             colleges: state.preferences,
             updated_at: new Date().toISOString()
           })
           .eq("id", state.activeListId);
+
+        if (state.userId) {
+          updateQuery = updateQuery.eq("user_id", state.userId);
+        }
+
+        const { error } = await updateQuery;
 
         if (error) throw error;
 
@@ -848,13 +858,32 @@
             .single();
 
           if (insErr) {
-            const { data: retryProfile, error: retryErr } = await window.supabaseClient
-              .from("preference_maker_users")
-              .insert(insertData)
-              .select("*")
-              .single();
-            if (retryErr) throw retryErr;
-            userProfile = retryProfile;
+            // If another concurrent login/tab already created the row, re-fetch instead of creating a duplicate
+            if (authEmail) {
+              const { data: existingByEmail } = await window.supabaseClient
+                .from("preference_maker_users")
+                .select("*")
+                .eq("email", authEmail)
+                .maybeSingle();
+              if (existingByEmail) userProfile = existingByEmail;
+            }
+            if (!userProfile && state.userMobile) {
+              const { data: existingByMobile } = await window.supabaseClient
+                .from("preference_maker_users")
+                .select("*")
+                .eq("mobile", state.userMobile)
+                .maybeSingle();
+              if (existingByMobile) userProfile = existingByMobile;
+            }
+            if (!userProfile) {
+              const { data: retryProfile, error: retryErr } = await window.supabaseClient
+                .from("preference_maker_users")
+                .insert(insertData)
+                .select("*")
+                .single();
+              if (retryErr) throw retryErr;
+              userProfile = retryProfile;
+            }
           } else {
             userProfile = newProfile;
           }
@@ -865,6 +894,7 @@
         }
       }
 
+      state.userId = userProfile.id || null;
       state.userMobile = userProfile.mobile || state.userMobile;
       state.planType = "pro"; // All features completely free & unrestricted
       state.attemptsUsed = 0;
@@ -889,14 +919,20 @@
 
       saveUserDetailsToCache();
 
-      // Load Lists
+      // Load Lists (using user_id primary relationship, with mobile fallback)
       let lists = [];
       try {
-        const { data: dbLists, error: listsErr } = await window.supabaseClient
+        let listsQuery = window.supabaseClient
           .from("preference_maker_lists")
-          .select("*")
-          .eq("mobile", state.userMobile)
-          .order("created_at", { ascending: true });
+          .select("*");
+
+        if (state.userId) {
+          listsQuery = listsQuery.eq("user_id", state.userId);
+        } else {
+          listsQuery = listsQuery.eq("mobile", state.userMobile);
+        }
+
+        const { data: dbLists, error: listsErr } = await listsQuery.order("created_at", { ascending: true });
 
         if (listsErr) throw listsErr;
         lists = dbLists || [];
@@ -907,13 +943,16 @@
       }
 
       if (!lists || lists.length === 0) {
+        const defaultInsert = {
+          mobile: state.userMobile,
+          list_name: "Default List",
+          colleges: []
+        };
+        if (state.userId) defaultInsert.user_id = state.userId;
+
         const { data: newList, error: createListErr } = await window.supabaseClient
           .from("preference_maker_lists")
-          .insert({
-            mobile: state.userMobile,
-            list_name: "Default List",
-            colleges: []
-          })
+          .insert(defaultInsert)
           .select("*")
           .single();
 
@@ -1831,10 +1870,12 @@
             window._authUser = nextUser;
             state.userDataPromiseUserId = nextId;
             if (nextUser) {
+              state.userId = null;
               state.userMobile = null;
               state.activeListId = null;
               state.userDataPromise = loadUserPreferenceMakerData();
             } else {
+              state.userId = null;
               state.userMobile = null;
               state.activeListId = null;
               fallbackToLocalStorageMode();
@@ -3694,14 +3735,17 @@
 
     try {
       let savedToDb = false;
-      if (window.supabaseClient && state.userMobile) {
+      if (window.supabaseClient && (state.userId || state.userMobile)) {
+        const wizPayload = {
+          mobile: state.userMobile,
+          list_name: name.trim(),
+          colleges: collegesToSave
+        };
+        if (state.userId) wizPayload.user_id = state.userId;
+
         const { data, error } = await window.supabaseClient
           .from("preference_maker_lists")
-          .insert({
-            mobile: state.userMobile,
-            list_name: name.trim(),
-            colleges: collegesToSave
-          })
+          .insert(wizPayload)
           .select("*")
           .single();
 
@@ -3957,11 +4001,14 @@
     const sel = document.getElementById("pmActiveListSelect");
     if (!sel) return;
 
-    sel.innerHTML = (state.lists || []).map(l => `
+    sel.innerHTML = (state.lists || []).map(l => {
+      const label = l.list_name === "Default List" ? "★ Default List" : (l.list_name || "List #" + l.id);
+      return `
       <option value="${l.id}" ${l.id === state.activeListId ? 'selected' : ''}>
-        ${escapeHtml(l.list_name || 'List #' + l.id)}
+        ${escapeHtml(label)}
       </option>
-    `).join("");
+    `;
+    }).join("");
   }
 
   window.pmSwitchActiveList = function (listId) {
@@ -3979,14 +4026,17 @@
     if (!name || !name.trim()) return;
 
     try {
-      if (window.supabaseClient && state.userMobile) {
+      if (window.supabaseClient && (state.userId || state.userMobile)) {
+        const newPayload = {
+          mobile: state.userMobile,
+          list_name: name.trim(),
+          colleges: []
+        };
+        if (state.userId) newPayload.user_id = state.userId;
+
         const { data, error } = await window.supabaseClient
           .from("preference_maker_lists")
-          .insert({
-            mobile: state.userMobile,
-            list_name: name.trim(),
-            colleges: []
-          })
+          .insert(newPayload)
           .select("*")
           .single();
 
@@ -4016,14 +4066,17 @@
     const clonedColleges = JSON.parse(JSON.stringify(state.preferences));
 
     try {
-      if (window.supabaseClient && state.userMobile) {
+      if (window.supabaseClient && (state.userId || state.userMobile)) {
+        const dupPayload = {
+          mobile: state.userMobile,
+          list_name: name.trim(),
+          colleges: clonedColleges
+        };
+        if (state.userId) dupPayload.user_id = state.userId;
+
         const { data, error } = await window.supabaseClient
           .from("preference_maker_lists")
-          .insert({
-            mobile: state.userMobile,
-            list_name: name.trim(),
-            colleges: clonedColleges
-          })
+          .insert(dupPayload)
           .select("*")
           .single();
 
@@ -4053,10 +4106,12 @@
 
     active.list_name = name.trim();
     if (window.supabaseClient) {
-      await window.supabaseClient
+      let renameQuery = window.supabaseClient
         .from("preference_maker_lists")
-        .update({ list_name: name.trim() })
+        .update({ list_name: name.trim(), updated_at: new Date().toISOString() })
         .eq("id", active.id);
+      if (state.userId) renameQuery = renameQuery.eq("user_id", state.userId);
+      await renameQuery;
     }
     updateListSelectorUI();
   };
@@ -4070,7 +4125,12 @@
 
     const deleteId = state.activeListId;
     if (window.supabaseClient) {
-      await window.supabaseClient.from("preference_maker_lists").delete().eq("id", deleteId);
+      let deleteQuery = window.supabaseClient
+        .from("preference_maker_lists")
+        .delete()
+        .eq("id", deleteId);
+      if (state.userId) deleteQuery = deleteQuery.eq("user_id", state.userId);
+      await deleteQuery;
     }
 
     state.lists = state.lists.filter(l => l.id !== deleteId);
@@ -4367,16 +4427,20 @@
           return data;
         };
 
+        let savedProfile = null;
         try {
-          await runSave(basePayload);
+          savedProfile = await runSave(basePayload);
         } catch (dbErr) {
           // Graceful fallback if annual_budget column hasn't been migrated yet
           if (dbErr && typeof dbErr.message === "string" && dbErr.message.toLowerCase().includes("annual_budget")) {
             const { annual_budget, ...fallbackPayload } = basePayload;
-            await runSave(fallbackPayload);
+            savedProfile = await runSave(fallbackPayload);
           } else {
             throw dbErr;
           }
+        }
+        if (savedProfile && savedProfile.id) {
+          state.userId = savedProfile.id;
         }
       }
 
