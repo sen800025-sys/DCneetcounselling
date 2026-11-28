@@ -42,14 +42,14 @@
 
   <!-- Preload critical above-the-fold assets -->
   <link rel="preload" href="assets/logo.webp" as="image" type="image/webp" />
-  <link rel="preload" href="css/bundle.min.css?v=2026.06.25.1" as="style" />
+  <link rel="preload" href="css/bundle.min.css?v=2026.11.28.6" as="style" />
 
   <!-- Google Fonts: Poppins with font-display:swap -->
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
 
   <!-- Critical Stylesheets (Bundled & Minified) -->
-  <link rel="stylesheet" href="css/bundle.min.css?v=2026.06.25.1" />
+  <link rel="stylesheet" href="css/bundle.min.css?v=2026.11.28.6" />
 
   <!-- Non-critical CSS: FontAwesome loaded async to not block render -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print" onload="this.media='all'" />
@@ -141,13 +141,7 @@
           document.body.classList.add("route-college-detail");
         }
         if (!isPopState) {
-          if (route === "colleges") {
-            window.history.pushState(null, null, "/colleges");
-          } else if (route.startsWith("college/")) {
-            window.history.pushState(null, null, "/colleges/" + route.split("/")[1]);
-          } else {
-            window.history.pushState(null, null, "/#" + route);
-          }
+          window.history.pushState(null, null, "/#" + route);
         }
         window.scrollTo(0, 0);
       }
@@ -2623,7 +2617,7 @@
               Book Counselling
             </button>
 
-            <button onclick="window.open('https://wa.me/919694673555', '_blank')"
+            <button onclick="window.open('https://wa.me/918000258339', '_blank')"
               style="display: flex; align-items: center; gap: 10px; background: #25D366; color: #ffffff; padding: 14px 26px; border-radius: 30px; font-weight: 600; box-shadow: 0 6px 15px rgba(37,211,102,0.35); border: none; cursor: pointer; transition: transform 0.2s ease;"
               onmouseover="this.style.transform='scale(1.05)'" onmouseout="this.style.transform='scale(1)'">
               <span>WhatsApp Us</span>
@@ -4992,7 +4986,7 @@
                 <div class="cp-info-icon"><i class="fa-solid fa-phone"></i></div>
                 <div class="cp-info-text">
                   <h3>Call Us</h3>
-                  <p>+91 9694673555</p>
+                  <p>+91 8000258339</p>
                 </div>
               </div>
               <div class="cp-info-item">
@@ -8488,7 +8482,7 @@
   <script defer src="js/supabase.js?v=2026.04.24.1"></script>
   <script defer src="js/supabase-config.js?v=2026.05.11.1"></script>
   <script defer src="js/supabaseClient.js?v=2026.05.15.patch3"></script>
-  <script defer src="js/app_v2.js?v=2026.05.31.3"></script>
+  <script defer src="js/app_v2.js?v=2026.11.28.5"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.6.0/jspdf.plugin.autotable.min.js"></script>
   <script defer src="js/preference_maker.js?v=2026.11.28.105"></script>
@@ -12135,11 +12129,11 @@
         </div>
         <div class="dc-ft-contact">
           <div class="dc-ft-contact-icon"><i class="fa-solid fa-phone"></i></div>
-          <div>9694673555</div>
+          <div>8000258339</div>
         </div>
         <div class="dc-ft-contact">
           <div class="dc-ft-contact-icon"><i class="fa-brands fa-whatsapp"></i></div>
-          <div>9694673555</div>
+          <div>8000258339</div>
         </div>
         <div class="dc-ft-contact">
           <div class="dc-ft-contact-icon"><i class="fa-solid fa-location-dot"></i></div>
@@ -12149,7 +12143,7 @@
         <div class="dc-ft-card">
           <div class="dc-ft-card-title">Need Help?</div>
           <div class="dc-ft-card-text">Our expert counsellors are here to guide you.</div>
-          <button class="dc-ft-card-btn" onclick="window.open('https://wa.me/919694673555', '_blank')">Talk to
+          <button class="dc-ft-card-btn" onclick="window.open('https://wa.me/918000258339', '_blank')">Talk to
             Counsellor &rarr;</button>
         </div>
       </div>
@@ -12164,7 +12158,7 @@
             class="dc-ft-social" aria-label="Instagram"><i class="fa-brands fa-instagram"></i></a>
           <a href="https://youtube.com/@drchetan_sen?si=iHunHyVvHKmxwuyW" target="_blank" rel="noopener"
             class="dc-ft-social" aria-label="YouTube"><i class="fa-brands fa-youtube"></i></a>
-          <a href="https://wa.me/919694673555" target="_blank" rel="noopener" class="dc-ft-social" aria-label="WhatsApp"><i
+          <a href="https://wa.me/918000258339" target="_blank" rel="noopener" class="dc-ft-social" aria-label="WhatsApp"><i
               class="fa-brands fa-whatsapp"></i></a>
           <a href="https://t.me/DCNEETCOUNSELLING2025" target="_blank" rel="noopener" class="dc-ft-social" aria-label="Telegram"><i
               class="fa-brands fa-telegram"></i></a>
@@ -12589,8 +12583,8 @@
   </script>
 
   <script defer src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"></script>
-  <script defer src="js/college_components.js?v=2026.11.28.3"></script>
-  <script defer src="js/college.js?v=2026.11.28.3"></script>
+  <script defer src="js/college_components.js?v=2026.11.28.4"></script>
+  <script defer src="js/college.js?v=2026.11.28.5"></script>
   <script defer src="js/collegeMediaUpload.js?v=2026.11.28.2"></script>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
@@ -13038,7 +13032,7 @@
     });
     </script>
     <!-- WhatsApp Floating Button -->
-    <a href="https://wa.me/919694673555?text=Hello,%20I%20want%20to%20enquire%20about%20counselling" class="whatsapp_float" target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp">
+    <a href="https://wa.me/918000258339?text=Hello,%20I%20want%20to%20enquire%20about%20counselling" class="whatsapp_float" target="_blank" rel="noopener noreferrer" aria-label="Chat on WhatsApp">
         <i class="fa-brands fa-whatsapp"></i>
     </a>
     <style>
@@ -15262,7 +15256,7 @@ document.addEventListener('DOMContentLoaded', () => {
       </div>
 
       <!-- Main CTA -->
-      <a href="https://wa.me/919694673555?text=Hello%20Counsellor!%20I%20want%20to%20know%20my%20perfect%20college%20prediction." target="_blank" class="pcb-main-btn">
+      <a href="https://wa.me/918000258339?text=Hello%20Counsellor!%20I%20want%20to%20know%20my%20perfect%20college%20prediction." target="_blank" class="pcb-main-btn">
         <i class="fab fa-whatsapp pcb-btn-icon-left"></i>
         <div class="pcb-btn-text-wrap">
           <span class="pcb-btn-text-main pcb-desktop-only">GET MY PERFECT PREDICTION</span>

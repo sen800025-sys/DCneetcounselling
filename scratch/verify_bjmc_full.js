@@ -152,7 +152,7 @@ async function run() {
       hasStudentRatings: html.includes('4.84/5') && html.includes('4.90/5') && html.includes('Student Feedback Ratings'),
       hasHospitalCivil: html.includes('Civil Hospital, Ahmedabad'),
       hasContactPhoneAndEmails: html.includes('tel:07922681024') && html.includes('ms.health.ahmedabad.civil@gmail.com') && html.includes('bjmc.pgdirector@gmail.com'),
-      hasWhatsAppAndShare: html.includes('https://wa.me/919694673555') && html.includes('ciShareProfileBtn'),
+      hasWhatsAppAndShare: html.includes('https://wa.me/918000258339') && html.includes('ciShareProfileBtn'),
       hasSeoTitle: bjmcTitle === 'B. J. Medical College Ahmedabad – MBBS Fees, NEET Cutoff, Seats & Admission',
       hasJsonLd: bjmcJsonLd.includes('CollegeOrUniversity') && bjmcJsonLd.includes('BreadcrumbList')
     },

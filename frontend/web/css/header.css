@@ -187,7 +187,7 @@
 }
 
 .md-dropdown-sub.open {
-    display: flex;
+    display: flex !important;
 }
 
 .md-sub-link {
@@ -605,9 +605,9 @@ header {
     .main-header {
         position: sticky;
         top: 0;
-        z-index: 1000;
+        z-index: 9998;
         width: 100%;
-        background: inherit;
+        background: #ffffff;
     }
 
     /* Exclude dropdowns/submenus from sticky behavior */

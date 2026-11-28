@@ -1,18 +1,81 @@
 <!-- Bulletproof Static Header Component -->
 <style>
-  /* Mobile Drawer Compact Fix */
+  /* Mobile Drawer & Dropdown Compact Fix */
+  #header-container,
+  .main-header {
+    background: #ffffff !important;
+    z-index: 9998 !important;
+  }
+  .mobile-menu-btn {
+    color: #111111 !important;
+    min-width: 40px;
+    min-height: 40px;
+    align-items: center;
+    justify-content: center;
+  }
+  @media (max-width: 1024px) {
+    .nav-pill-container {
+      display: none !important;
+    }
+    .mobile-menu-btn {
+      display: flex !important;
+    }
+  }
   .mobile-drawer {
     max-height: 90vh;
     overflow-y: auto;
-    padding: 16px 18px !important;
+    -webkit-overflow-scrolling: touch;
+    padding: 44px 18px 20px !important;
   }
   .md-content {
     gap: 4px !important;
-    margin-top: 14px !important;
+    margin-top: 6px !important;
   }
   .md-link {
     padding: 10px 14px !important;
     font-size: 15px !important;
+    color: #333333 !important;
+  }
+  .md-dropdown-group {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+  }
+  .md-dropdown-toggle {
+    width: 100%;
+    background: transparent;
+    border: none;
+    font-family: inherit;
+    cursor: pointer;
+    display: flex !important;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .md-dropdown-toggle .md-caret {
+    font-size: 12px;
+    display: inline-block;
+    transition: transform 0.2s ease;
+  }
+  .md-dropdown-toggle.open .md-caret {
+    transform: rotate(180deg);
+  }
+  .md-dropdown-sub {
+    display: none;
+    flex-direction: column;
+    gap: 4px;
+    padding: 6px 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    margin-top: 4px;
+  }
+  .md-dropdown-sub.open {
+    display: flex !important;
+  }
+  .md-sub-link {
+    font-size: 14px !important;
+    padding: 8px 12px !important;
   }
   .md-divider {
     margin: 8px 0 !important;
@@ -101,18 +164,19 @@
             </div>
             
             <!-- Mobile Hamburger Button -->
-            <button id="mobileMenuBtn" class="mobile-menu-btn" aria-label="Open mobile menu" aria-expanded="false" aria-controls="mobileDrawer" onclick="document.getElementById('mobileDrawer').classList.add('active'); document.getElementById('mobileDrawerOverlay').classList.add('active'); this.setAttribute('aria-expanded', 'true');">
+            <button id="mobileMenuBtn" class="mobile-menu-btn" type="button" aria-label="Open mobile menu" aria-expanded="false" aria-controls="mobileDrawer" onclick="document.getElementById('mobileDrawer').classList.add('active'); document.getElementById('mobileDrawerOverlay').classList.add('active'); this.setAttribute('aria-expanded', 'true');">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="3" y1="12" x2="21" y2="12"></line><line x1="3" y1="6" x2="21" y2="6"></line><line x1="3" y1="18" x2="21" y2="18"></line></svg>
             </button>
         </div>
     </nav>
+</header>
 
-    <!-- Mobile Drawer Overlay -->
+    <!-- Mobile Drawer Overlay (placed outside header stacking context) -->
     <div id="mobileDrawerOverlay" class="mobile-drawer-overlay" onclick="document.getElementById('mobileDrawer').classList.remove('active'); this.classList.remove('active'); document.getElementById('mobileMenuBtn').setAttribute('aria-expanded', 'false');"></div>
 
     <!-- Mobile Drawer (Center Card) -->
     <div id="mobileDrawer" class="mobile-drawer" role="dialog" aria-modal="true" aria-label="Mobile Navigation Menu">
-        <button class="mobile-close-btn" aria-label="Close mobile menu" onclick="document.getElementById('mobileDrawer').classList.remove('active'); document.getElementById('mobileDrawerOverlay').classList.remove('active'); document.getElementById('mobileMenuBtn').setAttribute('aria-expanded', 'false');">
+        <button class="mobile-close-btn" type="button" aria-label="Close mobile menu" onclick="document.getElementById('mobileDrawer').classList.remove('active'); document.getElementById('mobileDrawerOverlay').classList.remove('active'); document.getElementById('mobileMenuBtn').setAttribute('aria-expanded', 'false');">
             <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
         </button>
 
@@ -126,7 +190,7 @@
             <a href="#" class="md-link" data-route="ebooks" onclick="event.preventDefault(); window.navigate('ebooks'); document.getElementById('mobileDrawer').classList.remove('active'); document.getElementById('mobileDrawerOverlay').classList.remove('active');">eBooks</a>
             <a href="https://drive.google.com/file/d/12n7Fbsd55cpUojD5AYrbubiOmV7dhokB/view?usp=sharing" target="_blank" class="md-link" onclick="document.getElementById('mobileDrawer').classList.remove('active'); document.getElementById('mobileDrawerOverlay').classList.remove('active');">Brochure</a>
             <div class="md-dropdown-group">
-                <button type="button" class="md-link md-dropdown-toggle" aria-expanded="false" onclick="var sub=this.nextElementSibling; var open=sub.classList.toggle('open'); this.setAttribute('aria-expanded', open ? 'true' : 'false'); this.classList.toggle('open', open);">
+                <button type="button" class="md-link md-dropdown-toggle" aria-expanded="false" onclick="var sub=this.nextElementSibling; var open=sub.classList.toggle('open'); this.setAttribute('aria-expanded', open ? 'true' : 'false'); this.classList.toggle('open', open); if(open && sub.scrollIntoView){sub.scrollIntoView({block:'nearest'});}">
                     <span>Contact Us</span>
                     <span class="md-caret" aria-hidden="true">▾</span>
                 </button>
@@ -163,4 +227,3 @@
             </div>
         </div>
     </div>
-</header>

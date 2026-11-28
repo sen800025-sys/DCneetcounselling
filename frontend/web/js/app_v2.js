@@ -278,9 +278,6 @@ window.navigate = function (route, isPopState) {
         var colDirEl = document.getElementById('section-colleges');
         if (colDirEl) {
             colDirEl.style.display = 'block';
-            if (typeof window.loadCollegeDirectory === 'function') {
-                window.loadCollegeDirectory();
-            }
         }
     } else if (route && route.startsWith('college/')) {
         document.body.classList.remove('route-preference-maker', 'route-colleges');

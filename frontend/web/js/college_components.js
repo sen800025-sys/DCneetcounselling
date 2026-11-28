@@ -1,7 +1,7 @@
 /**
  * Reusable College Profile Data Display Components
- * Renders structured cards, tables, charts, galleries, ratings, FAQs, and verification badges.
- * All helpers escape untrusted strings via window.sanitizeHTML and handle empty states gracefully.
+ * Renders structured cards, tables, charts, galleries, ratings, and FAQs.
+ * Omits unavailable fields cleanly; never displays verification/source warning labels on public pages.
  */
 
 window.CollegeComponents = (function () {
@@ -31,25 +31,20 @@ window.CollegeComponents = (function () {
   }
 
   function formatVal(val, fallback) {
-    if (val === null || val === undefined || val === '') return fallback || '--';
+    if (val === null || val === undefined || val === '') return fallback || '';
     return esc(val);
   }
 
   function formatCurrency(val) {
-    if (val === null || val === undefined || val === '') return '--';
+    if (val === null || val === undefined || val === '') return '';
     if (typeof val === 'number' || /^\d+$/.test(String(val).trim())) {
       return '₹' + Number(val).toLocaleString('en-IN');
     }
     return esc(val);
   }
 
-  function emptyState(message, icon) {
-    return (
-      '<div class="ci-empty-section">' +
-      '<i class="fa-solid ' + (icon || 'fa-circle-info') + '" style="margin-right:6px;color:#7B2FF7;"></i>' +
-      esc(message || 'Information has not been added yet.') +
-      '</div>'
-    );
+  function emptyState() {
+    return '';
   }
 
   function asArray(val) {
@@ -59,28 +54,12 @@ window.CollegeComponents = (function () {
     return [];
   }
 
-  function statusBadge(status) {
-    var st = String(status || '').toLowerCase();
-    if (st === 'verified' || st === 'confirmed') {
-      return '<span class="ci-pill ci-pill-govt"><i class="fa-solid fa-circle-check"></i> Verified</span>';
-    }
-    if (st === 'reported' || st === 'reported_unverified') {
-      return '<span class="ci-pill ci-pill-yellow"><i class="fa-solid fa-clock"></i> Reported (Verify)</span>';
-    }
-    if (st === 'pending_verification' || st === 'pending') {
-      return '<span class="ci-pill ci-pill-yellow"><i class="fa-solid fa-triangle-exclamation"></i> Pending Verification</span>';
-    }
-    return '<span class="ci-pill ci-pill-muted">Pending Verification</span>';
-  }
-
-  // 1. Courses Cards & Specializations
+  // 1. Courses Cards & Specializations (omits missing fields automatically)
   function renderCoursesAndSpecializations(coursesInfo, specializations) {
     var rows = asArray(coursesInfo);
     var specs = Array.isArray(specializations) ? specializations : [];
 
-    if (!rows.length && !specs.length) {
-      return emptyState('Course and specialisation details will appear here once updated.', 'fa-book-medical');
-    }
+    if (!rows.length && !specs.length) return '';
 
     var groups = {
       Undergraduate: [],
@@ -110,16 +89,16 @@ window.CollegeComponents = (function () {
         '  <h3 class="ci-course-group-title">' + esc(groupName) + ' Programmes</h3>' +
         '  <div class="ci-course-cards-grid">' +
         list.map(function (c) {
+          var seats = c.intake || c.seats;
           return (
             '<div class="ci-course-card">' +
             '  <div class="ci-course-card-head">' +
-            '    <span class="ci-course-card-name">' + formatVal(c.name || c.course || c.title) + '</span>' +
-            (c.verification_status ? statusBadge(c.verification_status) : '') +
+            '    <span class="ci-course-card-name">' + esc(c.name || c.course || c.title) + '</span>' +
             '  </div>' +
             (c.degree_type ? '<div class="ci-course-card-meta"><strong>Degree:</strong> ' + esc(c.degree_type) + '</div>' : '') +
-            '<div class="ci-course-card-meta"><strong>Duration:</strong> ' + formatVal(c.duration) + '</div>' +
-            '<div class="ci-course-card-meta"><strong>Seats / Intake:</strong> ' + formatVal(c.intake || c.seats) + '</div>' +
-            '<div class="ci-course-card-meta"><strong>Eligibility:</strong> ' + formatVal(c.eligibility) + '</div>' +
+            (c.duration ? '<div class="ci-course-card-meta"><strong>Duration:</strong> ' + esc(c.duration) + '</div>' : '') +
+            (seats ? '<div class="ci-course-card-meta"><strong>Annual Intake:</strong> ' + esc(seats) + '</div>' : '') +
+            (c.eligibility ? '<div class="ci-course-card-meta"><strong>Eligibility:</strong> ' + esc(c.eligibility) + '</div>' : '') +
             '</div>'
           );
         }).join('') +
@@ -130,7 +109,7 @@ window.CollegeComponents = (function () {
     if (specs.length) {
       html +=
         '<div class="ci-course-group" style="margin-top:16px;">' +
-        '  <h3 class="ci-course-group-title">Available Specialisations & Departments</h3>' +
+        '  <h3 class="ci-course-group-title">Specialisations</h3>' +
         '  <div class="ci-spec-wrap">' +
         specs.map(function (sp) {
           var label = typeof sp === 'string' ? sp : (sp.name || sp.title || '');
@@ -143,7 +122,6 @@ window.CollegeComponents = (function () {
     return html;
   }
 
-  // Backward-compatible course table alias
   function renderCourseTable(coursesInfo) {
     return renderCoursesAndSpecializations(coursesInfo, []);
   }
@@ -151,93 +129,82 @@ window.CollegeComponents = (function () {
   // 2. Seat Information
   function renderSeatMatrixTable(seatInfo) {
     if (!seatInfo || (typeof seatInfo === 'object' && Object.keys(seatInfo).length === 0)) {
-      return emptyState('Seat matrix details will appear here once updated.', 'fa-chair');
+      return '';
     }
 
     var quotas = Array.isArray(seatInfo.quotas) ? seatInfo.quotas : asArray(seatInfo);
     var html = '';
 
-    if (seatInfo.intake_note || seatInfo.total_seats) {
-      html +=
-        '<div class="ci-info-grid-2" style="margin-bottom:14px;">' +
-        '  <div class="ci-subcard">' +
-        '    <div class="ci-subcard-title">Total MBBS Intake</div>' +
-        '    <div class="ci-subcard-val">' + formatVal(seatInfo.total_seats) + ' Seats</div>' +
-        (seatInfo.intake_note ? '<div style="font-size:12.5px;color:#64748B;margin-top:4px;">' + esc(seatInfo.intake_note) + '</div>' : '') +
-        '  </div>' +
-        '  <div class="ci-subcard">' +
-        '    <div class="ci-subcard-title">Counselling Seat Split</div>' +
-        '    <div class="ci-subcard-val" style="font-size:14.5px;">' + formatVal(seatInfo.summary) + '</div>' +
-        '  </div>' +
-        '</div>';
+    if (seatInfo.total_seats || seatInfo.summary) {
+      html += '<div class="ci-info-grid-2" style="margin-bottom:14px;">';
+      if (seatInfo.total_seats) {
+        html +=
+          '<div class="ci-subcard">' +
+          '  <div class="ci-subcard-title">Total MBBS Intake</div>' +
+          '  <div class="ci-subcard-val">' + esc(seatInfo.total_seats) + ' Seats</div>' +
+          '</div>';
+      }
+      if (seatInfo.summary) {
+        html +=
+          '<div class="ci-subcard">' +
+          '  <div class="ci-subcard-title">Counselling Seat Distribution</div>' +
+          '  <div class="ci-subcard-val" style="font-size:14.5px;">' + esc(seatInfo.summary) + '</div>' +
+          '</div>';
+      }
+      html += '</div>';
     }
 
     if (quotas.length) {
       html +=
         '<div class="ci-table-wrap"><table class="ci-table">' +
-        '<thead><tr><th>Quota / Category</th><th>Counselling Authority</th><th>Seats / Share</th><th>Verification</th><th>Notes</th></tr></thead>' +
+        '<thead><tr><th>Quota</th><th>Counselling Authority</th><th>Seat Share</th></tr></thead>' +
         '<tbody>' +
         quotas.map(function (q) {
           return (
             '<tr>' +
-            '<td><strong>' + formatVal(q.quota || q.course) + '</strong></td>' +
-            '<td>' + formatVal(q.authority || q.category) + '</td>' +
-            '<td><strong>' + formatVal(q.seats || q.count) + '</strong></td>' +
-            '<td>' + statusBadge(q.verification_status || 'pending_verification') + '</td>' +
-            '<td style="font-size:12.5px;color:#475569;">' + formatVal(q.notes) + '</td>' +
+            '<td><strong>' + esc(q.quota || q.course) + '</strong></td>' +
+            '<td>' + esc(q.authority || q.category || '--') + '</td>' +
+            '<td><strong>' + esc(q.seats || q.count || '--') + '</strong></td>' +
             '</tr>'
           );
         }).join('') +
         '</tbody></table></div>';
     }
 
-    if (seatInfo.category_distribution_note) {
-      html +=
-        '<div class="ci-warning-banner" style="margin-top:14px;margin-bottom:0;">' +
-        '<i class="fa-solid fa-circle-info"></i>' +
-        '<div><strong>Category-wise & PwD Reservation Notice:</strong> ' + esc(seatInfo.category_distribution_note) + '</div>' +
-        '</div>';
-    }
-
-    return html || emptyState('Seat matrix details will appear here once updated.', 'fa-chair');
+    return html;
   }
 
-  // 3. Fee Structure (Pending Verification & Separate Charges)
+  // 3. Fee Structure (clean factual cards & tables, no warning labels)
   function renderFeeTable(feesInfo) {
     if (!feesInfo || (typeof feesInfo === 'object' && Object.keys(feesInfo).length === 0)) {
-      return emptyState('Fee structure details will appear here once updated.', 'fa-indian-rupee-sign');
+      return '';
     }
 
     var tuitionRows = Array.isArray(feesInfo.tuition_rows) ? feesInfo.tuition_rows : asArray(feesInfo);
     var otherCharges = Array.isArray(feesInfo.other_charges) ? feesInfo.other_charges : [];
     var html = '';
 
-    if (feesInfo.academic_year) {
-      html += '<div style="margin-bottom:12px;"><span class="ci-pill ci-pill-purple"><i class="fa-solid fa-calendar"></i> Academic Cycle: ' + esc(feesInfo.academic_year) + '</span></div>';
-    }
-
-    if (feesInfo.verification_warning) {
+    if (feesInfo.mbbs_summary) {
       html +=
-        '<div class="ci-warning-banner">' +
-        '<i class="fa-solid fa-triangle-exclamation"></i>' +
-        '<div><strong>Verification Notice:</strong> ' + esc(feesInfo.verification_warning) + '</div>' +
+        '<div class="ci-subcard" style="margin-bottom:16px;background:#FAF5FF !important;border-color:#E9D5FF;">' +
+        '  <div class="ci-subcard-title" style="color:#581C87 !important;">MBBS Course Fee Summary</div>' +
+        '  <div class="ci-subcard-val" style="font-size:20px;color:#3B0764 !important;">' + esc(feesInfo.mbbs_summary) + '</div>' +
         '</div>';
     }
 
     if (tuitionRows.length) {
       html +=
-        '<h3 class="ci-course-group-title" style="margin-top:4px;">Reported Tuition Fee by Course</h3>' +
+        '<h3 class="ci-course-group-title" style="margin-top:4px;">Course-Wise Tuition Fee</h3>' +
         '<div class="ci-table-wrap" style="margin-bottom:16px;"><table class="ci-table">' +
-        '<thead><tr><th>Course</th><th>Reported Tuition Fee</th><th>Status</th><th>Remarks</th></tr></thead>' +
+        '<thead><tr><th>Course</th><th>Tuition Fee</th><th>Details</th></tr></thead>' +
         '<tbody>' +
         tuitionRows.map(function (f) {
-          var feeText = f.reported_fee || (f.annual_fee || f.amount || f.fee ? formatCurrency(f.annual_fee || f.amount || f.fee) : '--');
+          var feeText = f.fee || f.reported_fee || (f.annual_fee || f.amount ? formatCurrency(f.annual_fee || f.amount) : '');
           return (
             '<tr>' +
-            '<td><strong>' + formatVal(f.course || f.title) + '</strong></td>' +
-            '<td><strong>' + (f.reported_fee ? esc(f.reported_fee) : feeText) + '</strong></td>' +
-            '<td>' + statusBadge(f.status || f.verification_status || 'pending_verification') + '</td>' +
-            '<td style="font-size:12.5px;color:#475569;">' + formatVal(f.notes) + '</td>' +
+            '<td><strong>' + esc(f.course || f.title) + '</strong></td>' +
+            '<td><strong>' + esc(feeText) + '</strong></td>' +
+            '<td style="font-size:13px;color:#475569;">' + esc(f.notes || '') + '</td>' +
             '</tr>'
           );
         }).join('') +
@@ -246,81 +213,68 @@ window.CollegeComponents = (function () {
 
     if (otherCharges.length) {
       html +=
-        '<h3 class="ci-course-group-title">Admission, Hostel & Other Charges</h3>' +
+        '<h3 class="ci-course-group-title">Hostel & Other Charges</h3>' +
         '<div class="ci-table-wrap"><table class="ci-table">' +
-        '<thead><tr><th>Fee Component</th><th>Amount</th><th>Notes</th></tr></thead>' +
+        '<thead><tr><th>Fee Component</th><th>Amount</th></tr></thead>' +
         '<tbody>' +
         otherCharges.map(function (c) {
           return (
             '<tr>' +
-            '<td><strong>' + formatVal(c.component) + '</strong></td>' +
-            '<td>' + statusBadge(c.amount === 'Pending Verification' ? 'pending_verification' : 'reported') + ' <span style="margin-left:6px;font-weight:600;">' + formatVal(c.amount) + '</span></td>' +
-            '<td style="font-size:12.5px;color:#475569;">' + formatVal(c.notes) + '</td>' +
+            '<td><strong>' + esc(c.component) + '</strong></td>' +
+            '<td><strong>' + esc(c.amount) + '</strong></td>' +
             '</tr>'
           );
         }).join('') +
         '</tbody></table></div>';
     }
 
-    return html || emptyState('Fee structure details will appear here once updated.', 'fa-indian-rupee-sign');
+    return html;
   }
 
-  // 4. NEET UG Final Closing AIR Comparison + SVG Chart (NO round-wise records)
+  // 4. NEET UG Final Closing AIR Comparison + SVG Chart (NO round-wise records, NO warning banners)
   function renderCutoffComparison(cutoffs, selectedQuota, selectedCategory) {
     var rows = Array.isArray(cutoffs) ? cutoffs : [];
-    var quota = selectedQuota || 'All India Quota (15%)';
-    var catFilter = selectedCategory || 'All';
+    if (!rows.length) return '';
 
-    var filtered = rows.filter(function (r) {
-      return r.quota === quota;
+    var availableQuotas = [];
+    rows.forEach(function (r) {
+      if (r.quota && availableQuotas.indexOf(r.quota) === -1) availableQuotas.push(r.quota);
     });
 
+    var quota = (selectedQuota && availableQuotas.indexOf(selectedQuota) !== -1)
+      ? selectedQuota
+      : availableQuotas[0];
+    var catFilter = selectedCategory || 'All';
+
+    var filtered = rows.filter(function (r) { return r.quota === quota; });
+    if (!filtered.length) return '';
+
     var years = [2024, 2025, 2026];
-    var categories = ['General', 'EWS', 'OBC', 'SC', 'ST'];
-    if (catFilter !== 'All') {
-      categories = categories.filter(function (c) { return c === catFilter; });
-    }
+    var allCats = ['General', 'EWS', 'OBC', 'SC', 'ST'];
+    var categories = catFilter === 'All' ? allCats : allCats.filter(function (c) { return c === catFilter; });
 
     var map = {};
-    var lastUpdated = null;
     filtered.forEach(function (r) {
       map[r.category + '_' + r.academic_year] = r;
-      var ts = r.verified_at || r.updated_at;
-      if (ts && (!lastUpdated || new Date(ts) > new Date(lastUpdated))) {
-        lastUpdated = ts;
-      }
     });
 
     var controlsHtml =
       '<div class="ci-cutoff-controls">' +
       '  <div class="ci-quota-tabs" role="tablist" aria-label="Counselling Quota Selector">' +
-      '    <button type="button" class="ci-quota-tab' + (quota === 'All India Quota (15%)' ? ' active' : '') + '" data-quota="All India Quota (15%)">AIQ (15% MCC)</button>' +
-      '    <button type="button" class="ci-quota-tab' + (quota === 'Gujarat State Quota (85%)' ? ' active' : '') + '" data-quota="Gujarat State Quota (85%)">Gujarat State Quota (85% ACPUGMEC)</button>' +
+      availableQuotas.map(function (q) {
+        return '<button type="button" class="ci-quota-tab' + (q === quota ? ' active' : '') + '" data-quota="' + esc(q) + '">' + esc(q) + '</button>';
+      }).join('') +
       '  </div>' +
       '  <div style="display:flex;align-items:center;gap:8px;">' +
       '    <label for="ciCutoffCatSelect" style="font-size:12.5px;font-weight:600;color:#475569;">Category:</label>' +
       '    <select id="ciCutoffCatSelect" class="ci-select" style="width:auto;height:36px;min-width:130px;">' +
       '      <option value="All"' + (catFilter === 'All' ? ' selected' : '') + '>All Categories</option>' +
-      ['General', 'EWS', 'OBC', 'SC', 'ST'].map(function (cat) {
+      allCats.map(function (cat) {
         return '<option value="' + cat + '"' + (catFilter === cat ? ' selected' : '') + '>' + cat + '</option>';
       }).join('') +
       '    </select>' +
       '  </div>' +
       '</div>';
-
-    var noticeHtml =
-      '<div class="ci-warning-banner">' +
-      '  <i class="fa-solid fa-circle-info"></i>' +
-      '  <div><strong>NEET UG Final Closing AIR Only:</strong> Values below show reported final closing All India Rank (AIR) by academic year. Pending figures display <strong>-</strong> and require verification against completed counselling records. AIQ and Gujarat State Quota are kept strictly separate.</div>' +
-      '</div>';
-
-    if (!filtered.length) {
-      return (
-        controlsHtml +
-        noticeHtml +
-        emptyState('Final closing AIR records for ' + quota + ' are currently Pending Verification and will appear once verified.', 'fa-chart-line')
-      );
-    }
 
     var tableHtml =
       '<div class="ci-table-wrap"><table class="ci-table">' +
@@ -328,7 +282,7 @@ window.CollegeComponents = (function () {
       '<th>Category</th>' +
       '<th>2024 Final Closing AIR</th>' +
       '<th>2025 Final Closing AIR</th>' +
-      '<th class="ci-latest-year-col">2026 Final Closing AIR (Latest)</th>' +
+      '<th class="ci-latest-year-col">2026 Final Closing AIR</th>' +
       '</tr></thead>' +
       '<tbody>' +
       categories.map(function (cat) {
@@ -337,28 +291,20 @@ window.CollegeComponents = (function () {
           '<td><strong>' + esc(cat) + '</strong></td>' +
           years.map(function (yr) {
             var rec = map[cat + '_' + yr];
-            var isLatest = yr === 2026;
-            var tdCls = isLatest ? ' class="ci-latest-year-col"' : '';
+            var tdCls = yr === 2026 ? ' class="ci-latest-year-col"' : '';
             if (!rec || rec.final_closing_rank === null || rec.final_closing_rank === undefined) {
-              return '<td' + tdCls + '><span style="font-weight:700;color:#64748B;">-</span> <span class="ci-pill ci-pill-muted" style="margin-left:6px;font-size:10px;">Pending</span></td>';
+              return '<td' + tdCls + '><span style="color:#94A3B8;font-weight:600;">-</span></td>';
             }
-            var verifiedTag = rec.verification_status === 'verified'
-              ? '<span class="ci-pill ci-pill-govt" style="margin-left:6px;font-size:10px;">Confirmed</span>'
-              : '<span class="ci-pill ci-pill-yellow" style="margin-left:6px;font-size:10px;">Reported</span>';
-            return '<td' + tdCls + '><strong>AIR ' + Number(rec.final_closing_rank).toLocaleString('en-IN') + '</strong>' + verifiedTag + '</td>';
+            return '<td' + tdCls + '><strong>' + Number(rec.final_closing_rank).toLocaleString('en-IN') + '</strong></td>';
           }).join('') +
           '</tr>'
         );
       }).join('') +
-      '</tbody></table></div>' +
-      '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-top:10px;font-size:12px;color:#64748B;">' +
-      '  <span>Counselling Quota: <strong>' + esc(quota) + '</strong></span>' +
-      '  <span>Last Updated / Verified: <strong>' + (lastUpdated ? esc(new Date(lastUpdated).toLocaleDateString('en-IN')) : '--') + '</strong></span>' +
-      '</div>';
+      '</tbody></table></div>';
 
     var chartHtml = renderCutoffSvgChart(categories, years, map);
 
-    return controlsHtml + noticeHtml + tableHtml + chartHtml;
+    return controlsHtml + tableHtml + chartHtml;
   }
 
   function renderCutoffSvgChart(categories, years, map) {
@@ -407,7 +353,6 @@ window.CollegeComponents = (function () {
         '</text>';
     });
 
-    // Horizontal grid lines
     var gridSvg = '';
     [0, 0.5, 1].forEach(function (frac) {
       var y = Math.round(padT + plotH * (1 - frac));
@@ -420,15 +365,15 @@ window.CollegeComponents = (function () {
     return (
       '<div class="ci-chart-card">' +
       '  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
-      '    <strong style="font-size:13.5px;color:#3B0764;">Historical Final Closing AIR Trend (Lower Rank = Higher Merit)</strong>' +
+      '    <strong style="font-size:13.5px;color:#3B0764;">NEET UG Final Closing AIR Comparison</strong>' +
       '    <div class="ci-chart-legend" style="margin:0;">' +
       '      <span><span class="ci-legend-dot" style="background:#94A3B8;"></span>2024</span>' +
       '      <span><span class="ci-legend-dot" style="background:#F59E0B;"></span>2025</span>' +
-      '      <span><span class="ci-legend-dot" style="background:#7B2FF7;"></span>2026 (Latest)</span>' +
+      '      <span><span class="ci-legend-dot" style="background:#7B2FF7;"></span>2026</span>' +
       '    </div>' +
       '  </div>' +
       '  <div style="width:100%;overflow-x:auto;">' +
-      '    <svg viewBox="0 0 ' + svgW + ' ' + svgH + '" style="width:100%;min-width:440px;height:auto;display:block;" role="img" aria-label="Historical NEET UG Final Closing AIR Chart">' +
+      '    <svg viewBox="0 0 ' + svgW + ' ' + svgH + '" style="width:100%;min-width:440px;height:auto;display:block;" role="img" aria-label="NEET UG Final Closing AIR Chart">' +
       gridSvg + barsSvg +
       '    </svg>' +
       '  </div>' +
@@ -436,12 +381,9 @@ window.CollegeComponents = (function () {
     );
   }
 
-  // Fallback for legacy JSONB cutoffs if college_cutoffs table is empty
   function renderCutoffTable(cutoffInfo) {
     var rows = asArray(cutoffInfo);
-    if (!rows.length) {
-      return emptyState('Cutoff ranks and closing scores will appear here once updated.', 'fa-chart-line');
-    }
+    if (!rows.length) return '';
     return renderCutoffComparison(rows, rows[0].quota || 'All India Quota (15%)', 'All');
   }
 
@@ -450,9 +392,7 @@ window.CollegeComponents = (function () {
     var steps = admissionInfo && Array.isArray(admissionInfo.steps) ? admissionInfo.steps : [];
     var docs = eligibility && Array.isArray(eligibility.required_documents) ? eligibility.required_documents : [];
 
-    if (!steps.length && !docs.length) {
-      return emptyState('Admission steps and document checklist will appear here once updated.', 'fa-clipboard-check');
-    }
+    if (!steps.length && !docs.length) return '';
 
     var html = '';
     if (steps.length) {
@@ -471,11 +411,14 @@ window.CollegeComponents = (function () {
     }
 
     if (admissionInfo && (admissionInfo.aiq_instructions || admissionInfo.state_instructions)) {
-      html +=
-        '<div class="ci-info-grid-2" style="margin-bottom:18px;">' +
-        '  <div class="ci-subcard"><div class="ci-subcard-title">All India Quota (MCC)</div><div style="font-size:13.5px;color:#334155;line-height:1.55;">' + formatVal(admissionInfo.aiq_instructions) + '</div></div>' +
-        '  <div class="ci-subcard"><div class="ci-subcard-title">Gujarat State Counselling (ACPUGMEC)</div><div style="font-size:13.5px;color:#334155;line-height:1.55;">' + formatVal(admissionInfo.state_instructions) + '</div></div>' +
-        '</div>';
+      html += '<div class="ci-info-grid-2" style="margin-bottom:18px;">';
+      if (admissionInfo.aiq_instructions) {
+        html += '<div class="ci-subcard"><div class="ci-subcard-title">All India Quota (MCC)</div><div style="font-size:13.5px;color:#334155;line-height:1.55;">' + esc(admissionInfo.aiq_instructions) + '</div></div>';
+      }
+      if (admissionInfo.state_instructions) {
+        html += '<div class="ci-subcard"><div class="ci-subcard-title">Gujarat State Counselling (ACPUGMEC)</div><div style="font-size:13.5px;color:#334155;line-height:1.55;">' + esc(admissionInfo.state_instructions) + '</div></div>';
+      }
+      html += '</div>';
     }
 
     if (eligibility && (eligibility.eligibility_summary || docs.length)) {
@@ -498,27 +441,18 @@ window.CollegeComponents = (function () {
     var facilities = Array.isArray(campusFacilities) ? campusFacilities : [];
     var hasHostel = hostelInfo && typeof hostelInfo === 'object' && Object.keys(hostelInfo).length > 0;
 
-    if (!items.length && !facilities.length && !hasHostel) {
-      return emptyState('Campus infrastructure and hostel details will appear here once updated.', 'fa-building');
-    }
+    if (!items.length && !facilities.length && !hasHostel) return '';
 
     var html = '';
-    if (infraInfo && infraInfo.verification_note) {
-      html += '<div class="ci-warning-banner"><i class="fa-solid fa-circle-info"></i><div>' + esc(infraInfo.verification_note) + '</div></div>';
-    }
-
     if (items.length) {
       html +=
         '<div class="ci-info-grid-3" style="margin-bottom:16px;">' +
         items.map(function (it) {
           return (
             '<div class="ci-subcard">' +
-            '  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">' +
-            '    <span class="ci-subcard-title" style="margin:0;">' + formatVal(it.category || 'Facility') + '</span>' +
-            '    <span class="ci-pill ci-pill-purple" style="font-size:10.5px;">' + formatVal(it.status, 'Reported') + '</span>' +
-            '  </div>' +
-            '  <div class="ci-subcard-val" style="font-size:15px;margin-bottom:4px;">' + formatVal(it.name) + '</div>' +
-            '  <div style="font-size:12.5px;color:#475569;line-height:1.45;">' + formatVal(it.detail) + '</div>' +
+            (it.category ? '<div class="ci-subcard-title">' + esc(it.category) + '</div>' : '') +
+            '  <div class="ci-subcard-val" style="font-size:15px;margin-bottom:4px;">' + esc(it.name) + '</div>' +
+            (it.detail ? '<div style="font-size:12.5px;color:#475569;line-height:1.45;">' + esc(it.detail) + '</div>' : '') +
             '</div>'
           );
         }).join('') +
@@ -526,13 +460,23 @@ window.CollegeComponents = (function () {
     }
 
     if (hasHostel) {
-      html +=
-        '<h3 class="ci-course-group-title">Hostel Accommodation</h3>' +
-        '<div class="ci-info-grid-2" style="margin-bottom:14px;">' +
-        '  <div class="ci-subcard"><div class="ci-subcard-title">Hostel Status</div><div style="font-size:14px;font-weight:600;color:#0F172A;">' + formatVal(hostelInfo.available) + '</div></div>' +
-        '  <div class="ci-subcard"><div class="ci-subcard-title">Room Options</div><div style="font-size:14px;font-weight:600;color:#0F172A;">' + formatVal(hostelInfo.room_types) + '</div></div>' +
-        '</div>' +
-        (hostelInfo.notes ? '<p style="font-size:13px;color:#475569;margin:0 0 12px 0;">' + esc(hostelInfo.notes) + '</p>' : '');
+      html += '<h3 class="ci-course-group-title">Hostel Details</h3><div class="ci-info-grid-2" style="margin-bottom:14px;">';
+      if (hostelInfo.available) {
+        html += '<div class="ci-subcard"><div class="ci-subcard-title">Hostels</div><div style="font-size:14px;font-weight:600;color:#0F172A;">' + esc(hostelInfo.available) + '</div></div>';
+      }
+      if (hostelInfo.room_types) {
+        html += '<div class="ci-subcard"><div class="ci-subcard-title">Room Options</div><div style="font-size:14px;font-weight:600;color:#0F172A;">' + esc(hostelInfo.room_types) + '</div></div>';
+      }
+      if (hostelInfo.annual_fee) {
+        html += '<div class="ci-subcard"><div class="ci-subcard-title">Annual Hostel Fee</div><div style="font-size:14px;font-weight:700;color:#581C87;">' + formatCurrency(hostelInfo.annual_fee) + ' per year</div></div>';
+      }
+      if (hostelInfo.deposit) {
+        html += '<div class="ci-subcard"><div class="ci-subcard-title">Hostel Deposit</div><div style="font-size:14px;font-weight:700;color:#0F172A;">' + esc(hostelInfo.deposit) + '</div></div>';
+      }
+      html += '</div>';
+      if (hostelInfo.notes) {
+        html += '<p style="font-size:13.5px;color:#475569;margin:0 0 12px 0;">' + esc(hostelInfo.notes) + '</p>';
+      }
     }
 
     if (facilities.length && !items.length) {
@@ -544,17 +488,13 @@ window.CollegeComponents = (function () {
     return html;
   }
 
-  // 7. Hospital Info Cards
+  // 7. Hospital Info Cards (omits missing fields cleanly)
   function renderHospitalCards(hospitalInfo) {
     if (!hospitalInfo || typeof hospitalInfo !== 'object' || Object.keys(hospitalInfo).length === 0) {
-      return emptyState('Hospital & clinical exposure details will appear here once updated.', 'fa-hospital');
+      return '';
     }
 
     var html = '';
-    if (hospitalInfo.verification_note) {
-      html += '<div class="ci-warning-banner"><i class="fa-solid fa-circle-info"></i><div>' + esc(hospitalInfo.verification_note) + '</div></div>';
-    }
-
     if (hospitalInfo.overview) {
       html += '<p style="font-size:14.5px;color:#334155;line-height:1.65;margin:0 0 14px 0;">' + esc(hospitalInfo.overview) + '</p>';
     }
@@ -565,7 +505,7 @@ window.CollegeComponents = (function () {
       { label: 'Bed Capacity', val: hospitalInfo.bed_count },
       { label: 'Emergency Services', val: hospitalInfo.emergency_services },
       { label: 'OPD Facilities', val: hospitalInfo.opd_facilities },
-      { label: 'Clinical Training & Patient Exposure', val: hospitalInfo.clinical_training || hospitalInfo.patient_exposure }
+      { label: 'Clinical Training', val: hospitalInfo.clinical_training || hospitalInfo.patient_exposure }
     ].filter(function (i) { return i.val !== null && i.val !== undefined && i.val !== ''; });
 
     if (cards.length) {
@@ -578,26 +518,26 @@ window.CollegeComponents = (function () {
 
     if (Array.isArray(hospitalInfo.departments) && hospitalInfo.departments.length) {
       html +=
-        '<h3 class="ci-course-group-title" style="margin-top:16px;">Hospital Clinical & Speciality Departments</h3>' +
+        '<h3 class="ci-course-group-title" style="margin-top:16px;">Hospital Clinical Departments</h3>' +
         '<div class="ci-spec-wrap">' +
         hospitalInfo.departments.map(function (d) { return '<span class="ci-pill ci-pill-purple">' + esc(d) + '</span>'; }).join('') +
         '</div>';
     }
 
-    return html || emptyState('Hospital & clinical exposure details will appear here once updated.', 'fa-hospital');
+    return html;
   }
 
   // 8. Placement & Career Data
   function renderPlacementSection(placementData) {
     if (!placementData || (!Array.isArray(placementData.rows) && !placementData.internship_and_careers)) {
-      return emptyState('Historical placement and career information will appear here once updated.', 'fa-briefcase-medical');
+      return '';
     }
 
     var rows = Array.isArray(placementData.rows) ? placementData.rows : [];
     var html = '';
 
     if (placementData.label) {
-      html += '<div class="ci-warning-banner"><i class="fa-solid fa-circle-info"></i><div>' + esc(placementData.label) + '</div></div>';
+      html += '<h3 class="ci-course-group-title">' + esc(placementData.label) + '</h3>';
     }
 
     if (rows.length) {
@@ -608,12 +548,12 @@ window.CollegeComponents = (function () {
         rows.map(function (r) {
           return (
             '<tr>' +
-            '<td><strong>' + formatVal(r.year) + '</strong></td>' +
-            '<td><strong>' + formatVal(r.median_salary) + '</strong></td>' +
-            '<td>' + formatVal(r.students_placed) + '</td>' +
-            '<td>' + formatVal(r.placement_percentage) + '</td>' +
-            '<td>' + formatVal(r.higher_studies) + '</td>' +
-            '<td>' + formatVal(r.students_graduated) + '</td>' +
+            '<td><strong>' + esc(r.year) + '</strong></td>' +
+            '<td><strong>' + esc(r.median_salary) + '</strong></td>' +
+            '<td>' + esc(r.students_placed) + '</td>' +
+            '<td>' + esc(r.placement_percentage) + '</td>' +
+            '<td>' + esc(r.higher_studies) + '</td>' +
+            '<td>' + esc(r.students_graduated) + '</td>' +
             '</tr>'
           );
         }).join('') +
@@ -623,7 +563,7 @@ window.CollegeComponents = (function () {
     if (placementData.internship_and_careers) {
       html +=
         '<div class="ci-subcard">' +
-        '  <div class="ci-subcard-title">MBBS Internship & Future Career Pathways</div>' +
+        '  <div class="ci-subcard-title">Internship & Career Opportunities</div>' +
         '  <div style="font-size:13.5px;color:#334155;line-height:1.6;">' + esc(placementData.internship_and_careers) + '</div>' +
         '</div>';
     }
@@ -637,9 +577,7 @@ window.CollegeComponents = (function () {
     var rankings = asArray(rankingInfo && rankingInfo.rankings ? rankingInfo.rankings : rankingInfo);
     var nirfRank = rankingInfo && !Array.isArray(rankingInfo) ? rankingInfo.nirf_rank : null;
 
-    if (!recs.length && !rankings.length && !nirfRank) {
-      return emptyState('Ranking and recognition details will appear here once updated.', 'fa-award');
-    }
+    if (!recs.length && !rankings.length && !nirfRank) return '';
 
     var html = '<div class="ci-info-grid-3">';
     if (nirfRank) {
@@ -653,8 +591,8 @@ window.CollegeComponents = (function () {
       if (nirfRank && /nirf/i.test(r.agency || '')) return;
       html +=
         '<div class="ci-subcard">' +
-        '<div class="ci-subcard-title">' + formatVal(r.agency || r.body || 'Ranking') + (r.category ? ' • ' + esc(r.category) : '') + (r.year ? ' (' + esc(r.year) + ')' : '') + '</div>' +
-        '<div class="ci-subcard-val">#' + formatVal(r.rank || r.value) + '</div>' +
+        '<div class="ci-subcard-title">' + esc(r.agency || r.body || 'Ranking') + (r.category ? ' • ' + esc(r.category) : '') + (r.year ? ' (' + esc(r.year) + ')' : '') + '</div>' +
+        '<div class="ci-subcard-val">#' + esc(r.rank || r.value) + '</div>' +
         '</div>';
     });
     html += '</div>';
@@ -672,19 +610,17 @@ window.CollegeComponents = (function () {
     return html;
   }
 
-  // 10. Student Feedback Ratings
+  // 10. Student Ratings
   function renderReviewRatings(reviewsInfo) {
     var avg = reviewsInfo && !Array.isArray(reviewsInfo) ? reviewsInfo.average_rating : null;
     var params = reviewsInfo && Array.isArray(reviewsInfo.parameters) ? reviewsInfo.parameters : [];
     var items = asArray(reviewsInfo && reviewsInfo.reviews ? reviewsInfo.reviews : reviewsInfo);
 
-    if (!avg && !params.length && !items.length) {
-      return emptyState('Student feedback ratings will appear here once added.', 'fa-star');
-    }
+    if (!avg && !params.length && !items.length) return '';
 
     var html = '';
     if (reviewsInfo && reviewsInfo.label) {
-      html += '<div class="ci-warning-banner"><i class="fa-solid fa-star"></i><div>' + esc(reviewsInfo.label) + '</div></div>';
+      html += '<h3 class="ci-course-group-title">' + esc(reviewsInfo.label) + '</h3>';
     }
 
     if (params.length) {
@@ -706,7 +642,7 @@ window.CollegeComponents = (function () {
       html +=
         '<div class="ci-subcard" style="margin-bottom:14px;display:flex;align-items:center;gap:14px;">' +
         '<div style="font-size:28px;font-weight:800;color:#581C87;">' + esc(avg) + ' <span style="font-size:16px;color:#F59E0B;">★</span></div>' +
-        '<div style="font-size:13.5px;color:#475569;">Student Feedback Rating</div>' +
+        '<div style="font-size:13.5px;color:#475569;">Student Rating</div>' +
         '</div>';
     }
 
@@ -716,10 +652,10 @@ window.CollegeComponents = (function () {
           return (
             '<div class="ci-subcard">' +
             '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
-            '<strong>' + formatVal(r.author || 'Student') + '</strong>' +
+            '<strong>' + esc(r.author || 'Student') + '</strong>' +
             (r.rating ? '<span class="ci-pill ci-pill-yellow">★ ' + esc(r.rating) + '</span>' : '') +
             '</div>' +
-            '<p style="margin:0;font-size:13.5px;color:#475569;line-height:1.55;">' + formatVal(r.comment || r.text) + '</p>' +
+            '<p style="margin:0;font-size:13.5px;color:#475569;line-height:1.55;">' + esc(r.comment || r.text) + '</p>' +
             '</div>'
           );
         }).join('') + '</div>';
@@ -728,23 +664,24 @@ window.CollegeComponents = (function () {
     return html;
   }
 
-  // 11. Faculty & Departments
+  // 11. Faculty & Departments (omits empty members card cleanly)
   function renderFacultyAndDepartments(facultyInfo) {
     if (!facultyInfo || typeof facultyInfo !== 'object' || Object.keys(facultyInfo).length === 0) {
-      return emptyState('Faculty profiles and departments will appear here once updated.', 'fa-chalkboard-user');
+      return '';
     }
 
     var acad = Array.isArray(facultyInfo.academic_departments) ? facultyInfo.academic_departments : [];
     var clin = Array.isArray(facultyInfo.clinical_departments) ? facultyInfo.clinical_departments : [];
     var members = Array.isArray(facultyInfo.members) ? facultyInfo.members : [];
-    var html = '';
+    if (!acad.length && !clin.length && !members.length) return '';
 
+    var html = '';
     if (acad.length || clin.length) {
       html += '<div class="ci-info-grid-2" style="margin-bottom:16px;">';
       if (acad.length) {
         html +=
           '<div class="ci-subcard">' +
-          '<div class="ci-subcard-title">Academic & Pre/Para-Clinical Departments</div>' +
+          '<div class="ci-subcard-title">Academic Departments</div>' +
           '<div class="ci-spec-wrap">' + acad.map(function (d) { return '<span class="ci-pill ci-pill-muted">' + esc(d) + '</span>'; }).join('') + '</div>' +
           '</div>';
       }
@@ -768,42 +705,46 @@ window.CollegeComponents = (function () {
             (photo
               ? '<img src="' + esc(photo) + '" alt="' + esc(m.name || 'Faculty member') + '" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" />'
               : '<div style="width:48px;height:48px;border-radius:50%;background:#FAF5FF;color:#581C87;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="fa-solid fa-user-doctor"></i></div>') +
-            '<div><div style="font-weight:700;font-size:14px;color:#0F172A;">' + formatVal(m.name) + '</div>' +
-            '<div style="font-size:12px;color:#581C87;font-weight:600;">' + formatVal(m.designation) + '</div>' +
-            '<div style="font-size:12px;color:#64748B;">' + formatVal(m.department) + '</div></div>' +
-            '</div>'
+            '<div><div style="font-weight:700;font-size:14px;color:#0F172A;">' + esc(m.name) + '</div>' +
+            (m.designation ? '<div style="font-size:12px;color:#581C87;font-weight:600;">' + esc(m.designation) + '</div>' : '') +
+            (m.department ? '<div style="font-size:12px;color:#64748B;">' + esc(m.department) + '</div>' : '') +
+            '</div></div>'
           );
         }).join('') +
         '</div>';
-    } else {
-      html += emptyState('Faculty profiles will appear here once verified names and designations are added by an administrator.', 'fa-user-doctor');
     }
 
     return html;
   }
 
-  // 12. Gallery with Category Filter Tabs
+  // 12. Gallery (only renders when images exist)
   function renderGallerySection(galleryInfo, activeCat) {
-    var categories = ['All', 'Campus', 'Academic Buildings', 'Classrooms', 'Laboratories', 'Library', 'Hostels', 'Hospital', 'Student Activities'];
-    var cat = activeCat || 'All';
-    var images = asArray(galleryInfo).filter(function (img) {
+    var allImages = asArray(galleryInfo).filter(function (img) {
       var u = typeof img === 'string' ? img : (img && (img.url || img.image_url));
-      if (!safeUrl(u)) return false;
+      return Boolean(safeUrl(u));
+    });
+    if (!allImages.length) return '';
+
+    var cat = activeCat || 'All';
+    var cats = ['All'];
+    allImages.forEach(function (img) {
+      var c = (typeof img === 'object' && img.category) ? img.category : 'Campus';
+      if (cats.indexOf(c) === -1) cats.push(c);
+    });
+
+    var images = allImages.filter(function (img) {
       if (cat === 'All') return true;
       var imgCat = (typeof img === 'object' && img.category) ? img.category : 'Campus';
       return imgCat.toLowerCase() === cat.toLowerCase();
     });
 
-    var tabsHtml =
-      '<div class="ci-gallery-tabs">' +
-      categories.map(function (c) {
-        return '<button type="button" class="ci-gallery-tab' + (c === cat ? ' active' : '') + '" data-gallery-cat="' + esc(c) + '">' + esc(c) + '</button>';
-      }).join('') +
-      '</div>';
-
-    if (!images.length) {
-      return tabsHtml + emptyState('Authentic campus photographs will appear here once uploaded by an administrator.', 'fa-images');
-    }
+    var tabsHtml = cats.length > 1
+      ? '<div class="ci-gallery-tabs">' +
+        cats.map(function (c) {
+          return '<button type="button" class="ci-gallery-tab' + (c === cat ? ' active' : '') + '" data-gallery-cat="' + esc(c) + '">' + esc(c) + '</button>';
+        }).join('') +
+        '</div>'
+      : '';
 
     return (
       tabsHtml +
@@ -825,19 +766,21 @@ window.CollegeComponents = (function () {
   function renderProsCons(prosCons) {
     var pros = prosCons && Array.isArray(prosCons.pros) ? prosCons.pros : [];
     var cons = prosCons && Array.isArray(prosCons.cons) ? prosCons.cons : [];
-    if (!pros.length && !cons.length) {
-      return emptyState('Advantages and considerations will appear here once added.', 'fa-scale-balanced');
-    }
+    if (!pros.length && !cons.length) return '';
     return (
       '<div class="ci-pros-cons-grid">' +
-      '  <div class="ci-pros-card">' +
-      '    <h3 style="margin:0 0 12px 0;font-size:16px;font-weight:700;color:#166534;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-circle-check"></i> Advantages</h3>' +
-      '    <ul class="ci-pros-cons-list">' + pros.map(function (p) { return '<li><i class="fa-solid fa-check" style="color:#16A34A;margin-top:3px;"></i><span>' + esc(p) + '</span></li>'; }).join('') + '</ul>' +
-      '  </div>' +
-      '  <div class="ci-cons-card">' +
-      '    <h3 style="margin:0 0 12px 0;font-size:16px;font-weight:700;color:#92400E;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-circle-exclamation"></i> Considerations</h3>' +
-      '    <ul class="ci-pros-cons-list">' + cons.map(function (c) { return '<li><i class="fa-solid fa-triangle-exclamation" style="color:#D97706;margin-top:3px;"></i><span>' + esc(c) + '</span></li>'; }).join('') + '</ul>' +
-      '  </div>' +
+      (pros.length
+        ? '<div class="ci-pros-card">' +
+          '  <h3 style="margin:0 0 12px 0;font-size:16px;font-weight:700;color:#166534;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-circle-check"></i> Advantages</h3>' +
+          '  <ul class="ci-pros-cons-list">' + pros.map(function (p) { return '<li><i class="fa-solid fa-check" style="color:#16A34A;margin-top:3px;"></i><span>' + esc(p) + '</span></li>'; }).join('') + '</ul>' +
+          '</div>'
+        : '') +
+      (cons.length
+        ? '<div class="ci-cons-card">' +
+          '  <h3 style="margin:0 0 12px 0;font-size:16px;font-weight:700;color:#92400E;display:flex;align-items:center;gap:8px;"><i class="fa-solid fa-circle-exclamation"></i> Considerations</h3>' +
+          '  <ul class="ci-pros-cons-list">' + cons.map(function (c) { return '<li><i class="fa-solid fa-triangle-exclamation" style="color:#D97706;margin-top:3px;"></i><span>' + esc(c) + '</span></li>'; }).join('') + '</ul>' +
+          '</div>'
+        : '') +
       '</div>'
     );
   }
@@ -845,9 +788,7 @@ window.CollegeComponents = (function () {
   // 14. FAQs
   function renderFaqAccordion(faqInfo) {
     var items = asArray(faqInfo);
-    if (!items.length) {
-      return emptyState('Frequently asked questions will appear here once added.', 'fa-circle-question');
-    }
+    if (!items.length) return '';
 
     return (
       '<div class="ci-faq-list">' +
@@ -855,10 +796,10 @@ window.CollegeComponents = (function () {
         return (
           '<div class="ci-faq-item' + (idx === 0 ? ' open' : '') + '">' +
           '<button type="button" class="ci-faq-q">' +
-          '<span>' + formatVal(f.question || f.q) + '</span>' +
+          '<span>' + esc(f.question || f.q) + '</span>' +
           '<i class="fa-solid fa-chevron-down" style="font-size:12px;color:#64748B;"></i>' +
           '</button>' +
-          '<div class="ci-faq-a">' + formatVal(f.answer || f.a) + '</div>' +
+          '<div class="ci-faq-a">' + esc(f.answer || f.a) + '</div>' +
           '</div>'
         );
       }).join('') +
@@ -866,47 +807,6 @@ window.CollegeComponents = (function () {
     );
   }
 
-  // 15. Sources & Verification
-  function renderSourceVerificationLabels(sourceInfo, verificationStatus, updatedAt) {
-    var sources = asArray(sourceInfo);
-    var statusMap = {
-      verified: { label: 'Verified', cls: 'ci-pill-govt', icon: 'fa-circle-check' },
-      pending_review: { label: 'Pending Verification (Items Marked)', cls: 'ci-pill-yellow', icon: 'fa-clock' },
-      needs_update: { label: 'Needs Update', cls: 'ci-pill-yellow', icon: 'fa-triangle-exclamation' },
-      unverified: { label: 'Pending Verification', cls: 'ci-pill-muted', icon: 'fa-circle-info' }
-    };
-    var st = statusMap[verificationStatus] || statusMap.unverified;
-
-    var header =
-      '<div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:14px;">' +
-      '<span class="ci-pill ' + st.cls + '"><i class="fa-solid ' + st.icon + '"></i> Verification Status: ' + esc(st.label) + '</span>' +
-      '<span style="font-size:12.5px;color:#64748B;">Last Updated: ' + (updatedAt ? esc(new Date(updatedAt).toLocaleDateString('en-IN')) : '--') + '</span>' +
-      '</div>';
-
-    if (!sources.length) {
-      return header + emptyState('Official sources and verification references will appear here once added.', 'fa-shield-check');
-    }
-
-    return (
-      header +
-      '<div class="ci-info-grid-2">' +
-      sources.map(function (s) {
-        var url = safeUrl(typeof s === 'string' ? s : s.url);
-        var label = typeof s === 'string' ? s : (s.name || s.title || s.source || 'Official Source');
-        return (
-          '<div class="ci-subcard">' +
-          '<div class="ci-subcard-title">' + formatVal(s.type || 'Reference') + '</div>' +
-          '<div class="ci-subcard-val" style="font-size:14px;">' +
-          (url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" style="color:#7B2FF7;">' + esc(label) + ' <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:11px;"></i></a>' : esc(label)) +
-          '</div>' +
-          '</div>'
-        );
-      }).join('') +
-      '</div>'
-    );
-  }
-
-  // Backward-compatible wrappers
   function renderHostelCards(hostelInfo, campusFacilities) {
     return renderInfrastructureAndHostel({}, hostelInfo, campusFacilities);
   }
@@ -914,21 +814,20 @@ window.CollegeComponents = (function () {
   function renderBondStipendCards(bondInfo, stipendInfo) {
     var hasBond = bondInfo && typeof bondInfo === 'object' && Object.keys(bondInfo).length > 0;
     var hasStipend = stipendInfo && typeof stipendInfo === 'object' && Object.keys(stipendInfo).length > 0;
-    if (!hasBond && !hasStipend) {
-      return emptyState('Service bond and stipend details will appear here once updated.', 'fa-file-contract');
-    }
+    if (!hasBond && !hasStipend) return '';
     return (
       '<div class="ci-info-grid-2">' +
-      '<div class="ci-subcard"><div class="ci-subcard-title">Service Bond</div>' +
       (hasBond
-        ? '<div style="font-size:14px;color:#0F172A;line-height:1.55;"><strong>Duration:</strong> ' + formatVal(bondInfo.duration) + '<br/><strong>Penalty:</strong> ' + (bondInfo.penalty ? formatCurrency(bondInfo.penalty) : '--') + (bondInfo.notes ? '<br/><span style="font-size:12.5px;color:#475569;">' + esc(bondInfo.notes) + '</span>' : '') + '</div>'
-        : '<div style="color:#64748B;">Not specified</div>') +
-      '</div>' +
-      '<div class="ci-subcard"><div class="ci-subcard-title">Internship / PG Stipend</div>' +
+        ? '<div class="ci-subcard"><div class="ci-subcard-title">Service Bond</div>' +
+          '<div style="font-size:14px;color:#0F172A;line-height:1.55;">' +
+          (bondInfo.duration ? '<strong>Duration:</strong> ' + esc(bondInfo.duration) + '<br/>' : '') +
+          (bondInfo.penalty ? '<strong>Penalty:</strong> ' + formatCurrency(bondInfo.penalty) : '') +
+          '</div></div>'
+        : '') +
       (hasStipend
-        ? '<div style="font-size:14px;color:#0F172A;line-height:1.55;"><strong>UG:</strong> ' + (stipendInfo.ug_stipend ? formatCurrency(stipendInfo.ug_stipend) : 'Pending Verification') + '</div>'
-        : '<div style="color:#64748B;">Pending Verification</div>') +
-      '</div>' +
+        ? '<div class="ci-subcard"><div class="ci-subcard-title">Stipend</div>' +
+          '<div style="font-size:14px;color:#0F172A;">' + (stipendInfo.ug_stipend ? formatCurrency(stipendInfo.ug_stipend) : '') + '</div></div>'
+        : '') +
       '</div>'
     );
   }
@@ -940,7 +839,6 @@ window.CollegeComponents = (function () {
     formatCurrency: formatCurrency,
     emptyState: emptyState,
     asArray: asArray,
-    statusBadge: statusBadge,
     renderCoursesAndSpecializations: renderCoursesAndSpecializations,
     renderCourseTable: renderCourseTable,
     renderSeatMatrixTable: renderSeatMatrixTable,
@@ -958,7 +856,6 @@ window.CollegeComponents = (function () {
     renderGallerySection: renderGallerySection,
     renderReviewRatings: renderReviewRatings,
     renderProsCons: renderProsCons,
-    renderFaqAccordion: renderFaqAccordion,
-    renderSourceVerificationLabels: renderSourceVerificationLabels
+    renderFaqAccordion: renderFaqAccordion
   };
 })();

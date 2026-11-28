@@ -1,5 +1,7 @@
 {
+  "cleanUrls": false,
   "rewrites": [
+    { "source": "/", "destination": "/index.html" },
     { "source": "/colleges", "destination": "/index.html" },
     { "source": "/colleges/**", "destination": "/index.html" }
   ]
