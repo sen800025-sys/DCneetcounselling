@@ -28,7 +28,17 @@ const INDIAN_STATES = [
 
 const COLLEGE_TYPES = ['Medical', 'Dental', 'AYUSH', 'Veterinary'];
 const OWNERSHIP_TYPES = ['Government', 'Private', 'Deemed', 'Central / AIIMS', 'Trust'];
-const CATEGORIES = ['General', 'EWS', 'OBC', 'SC', 'ST'];
+const CATEGORIES = ['General', 'OBC', 'EWS', 'SC', 'ST'];
+const GALLERY_CATEGORIES = [
+  'Main campus',
+  'Academic Centre',
+  'Hospital',
+  'Lecture halls',
+  'Library',
+  'Hostels',
+  'Campus facilities',
+  'Campus',
+];
 
 const EMPTY_FORM = {
   id: null,
@@ -134,14 +144,17 @@ export default function Colleges() {
   // Dedicated college_cutoffs state (Final Closing AIR only — no round fields)
   const [cutoffs, setCutoffs] = useState([]);
   const [cutoffsLoading, setCutoffsLoading] = useState(false);
+  const [galleryCategory, setGalleryCategory] = useState('Main campus');
   const [newCutoff, setNewCutoff] = useState({
     course: 'MBBS',
     academic_year: 2026,
-    counselling_authority: 'MCC AIQ',
-    quota: 'All India Quota (15%)',
+    counselling_authority: 'MCC',
+    quota: 'All India',
+    campus: '',
+    examination: 'NEET UG',
     category: 'General',
     final_closing_rank: '',
-    verification_status: 'pending_verification',
+    verification_status: 'verified',
     notes: '',
   });
 
@@ -209,6 +222,13 @@ export default function Colleges() {
       mapped[key] = prettyJson(item[key], def);
     });
     setFormData(mapped);
+    setNewCutoff((prev) => ({
+      ...prev,
+      campus: item.slug === 'jipmer-puducherry' ? 'Puducherry' : '',
+      counselling_authority: item.slug === 'jipmer-puducherry' ? 'MCC' : 'MCC AIQ',
+      quota: item.slug === 'jipmer-puducherry' ? 'All India' : 'All India Quota (15%)',
+      examination: 'NEET UG',
+    }));
     setActiveTab('basic');
     setShowModal(true);
     fetchCutoffs(item.id);
@@ -247,7 +267,7 @@ export default function Colleges() {
           const { error } = await supabase.storage.from('college-media').upload(path, file, { upsert: true });
           if (error) throw error;
           const { data } = supabase.storage.from('college-media').getPublicUrl(path);
-          currentGallery.push({ url: data.publicUrl, category: 'Campus', caption: '' });
+          currentGallery.push({ url: data.publicUrl, category: galleryCategory || 'Main campus', caption: '' });
         }
         setFormData((prev) => ({ ...prev, gallery_information: JSON.stringify(currentGallery, null, 2) }));
       }
@@ -328,8 +348,10 @@ export default function Colleges() {
       college_id: formData.id,
       course: newCutoff.course.trim() || 'MBBS',
       academic_year: Number(newCutoff.academic_year),
-      counselling_authority: newCutoff.counselling_authority.trim(),
-      quota: newCutoff.quota,
+      counselling_authority: newCutoff.counselling_authority.trim() || 'MCC',
+      quota: newCutoff.quota.trim() || 'All India',
+      campus: newCutoff.campus?.trim() || '',
+      examination: newCutoff.examination?.trim() || 'NEET UG',
       category: newCutoff.category,
       final_closing_rank: newCutoff.final_closing_rank ? Number(newCutoff.final_closing_rank) : null,
       verification_status: newCutoff.verification_status,
@@ -339,7 +361,7 @@ export default function Colleges() {
 
     const { error } = await supabase
       .from('college_cutoffs')
-      .upsert([payload], { onConflict: 'college_id,course,academic_year,counselling_authority,quota,category' });
+      .upsert([payload], { onConflict: 'college_id,course,academic_year,counselling_authority,quota,campus,category' });
 
     if (error) {
       alert('Failed to save cutoff: ' + error.message);
@@ -535,10 +557,23 @@ export default function Colleges() {
                           </div>
                           <div>
                             <label style={{ fontSize: '11.5px', fontWeight: 600 }}>Quota</label>
-                            <select value={newCutoff.quota} onChange={(e) => setNewCutoff({ ...newCutoff, quota: e.target.value, counselling_authority: e.target.value.includes('Gujarat') ? 'ACPUGMEC' : 'MCC AIQ' })} style={inputStyle}>
+                            <select value={newCutoff.quota} onChange={(e) => setNewCutoff({ ...newCutoff, quota: e.target.value, counselling_authority: e.target.value.includes('Gujarat') ? 'ACPUGMEC' : (e.target.value === 'All India' ? 'MCC' : 'MCC AIQ') })} style={inputStyle}>
+                              <option value="All India">All India</option>
                               <option value="All India Quota (15%)">All India Quota (15%)</option>
                               <option value="Gujarat State Quota (85%)">Gujarat State Quota (85%)</option>
                             </select>
+                          </div>
+                          <div>
+                            <label style={{ fontSize: '11.5px', fontWeight: 600 }}>Campus (optional)</label>
+                            <input value={newCutoff.campus} onChange={(e) => setNewCutoff({ ...newCutoff, campus: e.target.value })} style={inputStyle} placeholder="e.g. Puducherry" />
+                          </div>
+                          <div>
+                            <label style={{ fontSize: '11.5px', fontWeight: 600 }}>Counselling Authority</label>
+                            <input value={newCutoff.counselling_authority} onChange={(e) => setNewCutoff({ ...newCutoff, counselling_authority: e.target.value })} style={inputStyle} placeholder="MCC" />
+                          </div>
+                          <div>
+                            <label style={{ fontSize: '11.5px', fontWeight: 600 }}>Examination</label>
+                            <input value={newCutoff.examination} onChange={(e) => setNewCutoff({ ...newCutoff, examination: e.target.value })} style={inputStyle} placeholder="NEET UG" />
                           </div>
                           <div>
                             <label style={{ fontSize: '11.5px', fontWeight: 600 }}>Category</label>
@@ -548,7 +583,7 @@ export default function Colleges() {
                           </div>
                           <div>
                             <label style={{ fontSize: '11.5px', fontWeight: 600 }}>Final Closing AIR (blank if pending)</label>
-                            <input type="number" value={newCutoff.final_closing_rank} onChange={(e) => setNewCutoff({ ...newCutoff, final_closing_rank: e.target.value })} style={inputStyle} placeholder="e.g. 2601" />
+                            <input type="number" value={newCutoff.final_closing_rank} onChange={(e) => setNewCutoff({ ...newCutoff, final_closing_rank: e.target.value })} style={inputStyle} placeholder="e.g. 407" />
                           </div>
                           <div>
                             <label style={{ fontSize: '11.5px', fontWeight: 600 }}>Verification</label>
@@ -558,7 +593,7 @@ export default function Colleges() {
                               <option value="verified">Verified</option>
                             </select>
                           </div>
-                          <div style={{ gridColumn: 'span 2', display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
+                          <div style={{ gridColumn: 'span 3', display: 'flex', alignItems: 'flex-end', gap: '8px' }}>
                             <input value={newCutoff.notes} onChange={(e) => setNewCutoff({ ...newCutoff, notes: e.target.value })} style={{ ...inputStyle, flex: 1 }} placeholder="Verification note (optional)" />
                             <button type="button" onClick={handleAddCutoff} style={{ height: '38px', padding: '0 14px', borderRadius: '8px', border: 'none', background: '#581C87', color: '#fff', fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap' }}>Save Cutoff</button>
                           </div>
@@ -568,6 +603,7 @@ export default function Colleges() {
                           <thead>
                             <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0' }}>
                               <th style={{ padding: '10px' }}>Year</th>
+                              <th style={{ padding: '10px' }}>Campus</th>
                               <th style={{ padding: '10px' }}>Quota</th>
                               <th style={{ padding: '10px' }}>Category</th>
                               <th style={{ padding: '10px' }}>Final Closing AIR</th>
@@ -577,12 +613,13 @@ export default function Colleges() {
                           </thead>
                           <tbody>
                             {cutoffsLoading ? (
-                              <tr><td colSpan="6" style={{ padding: '16px', textAlign: 'center' }}>Loading cutoffs...</td></tr>
+                              <tr><td colSpan="7" style={{ padding: '16px', textAlign: 'center' }}>Loading cutoffs...</td></tr>
                             ) : cutoffs.length === 0 ? (
-                              <tr><td colSpan="6" style={{ padding: '16px', textAlign: 'center', color: '#64748b' }}>No cutoff records yet.</td></tr>
+                              <tr><td colSpan="7" style={{ padding: '16px', textAlign: 'center', color: '#64748b' }}>No cutoff records yet.</td></tr>
                             ) : cutoffs.map((row) => (
                               <tr key={row.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
                                 <td style={{ padding: '10px', fontWeight: 600 }}>{row.academic_year}</td>
+                                <td style={{ padding: '10px' }}>{row.campus || '--'}</td>
                                 <td style={{ padding: '10px' }}>{row.quota}</td>
                                 <td style={{ padding: '10px' }}>{row.category}</td>
                                 <td style={{ padding: '10px', fontWeight: 700 }}>{row.final_closing_rank ? `AIR ${row.final_closing_rank}` : '-'}</td>
@@ -706,7 +743,12 @@ export default function Colleges() {
                         </div>
                         <div style={{ gridColumn: '1 / -1' }}>
                           <label style={{ fontSize: '12px', fontWeight: 600 }}>Upload Gallery Images</label>
-                          <input type="file" accept="image/*" multiple onChange={(e) => handleImageUpload(e, 'gallery')} style={{ display: 'block', marginTop: '4px', fontSize: '13px' }} />
+                          <div style={{ display: 'flex', gap: '10px', alignItems: 'center', marginTop: '4px', flexWrap: 'wrap' }}>
+                            <select value={galleryCategory} onChange={(e) => setGalleryCategory(e.target.value)} style={{ ...inputStyle, width: 'auto', minWidth: '180px', marginTop: 0 }}>
+                              {GALLERY_CATEGORIES.map((cat) => <option key={cat} value={cat}>{cat}</option>)}
+                            </select>
+                            <input type="file" accept="image/*" multiple onChange={(e) => handleImageUpload(e, 'gallery')} style={{ display: 'block', fontSize: '13px' }} />
+                          </div>
                         </div>
                         <div style={{ gridColumn: '1 / -1' }}>
                           <label style={{ fontSize: '12px', fontWeight: 600 }}>Address</label>

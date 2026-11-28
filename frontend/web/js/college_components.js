@@ -61,12 +61,18 @@ window.CollegeComponents = (function () {
 
     if (!rows.length && !specs.length) return '';
 
+    var hasDoctoral = rows.some(function (c) {
+      var lvl = (c && (c.level || c.degree_type)) || '';
+      return /doctoral|phd|fellowship/i.test(lvl);
+    });
+    var superGroupName = hasDoctoral ? 'Super-speciality & Doctoral' : 'Super-speciality';
+
     var groups = {
       Undergraduate: [],
-      Postgraduate: [],
-      'Super-speciality': [],
-      Other: []
+      Postgraduate: []
     };
+    groups[superGroupName] = [];
+    groups.Other = [];
 
     rows.forEach(function (c) {
       if (typeof c === 'string') {
@@ -76,12 +82,12 @@ window.CollegeComponents = (function () {
       var lvl = c.level || c.degree_type || 'Other';
       if (/undergraduate|ug/i.test(lvl)) groups.Undergraduate.push(c);
       else if (/postgraduate|pg/i.test(lvl)) groups.Postgraduate.push(c);
-      else if (/super/i.test(lvl)) groups['Super-speciality'].push(c);
+      else if (/super|doctoral|phd|fellowship/i.test(lvl)) groups[superGroupName].push(c);
       else groups.Other.push(c);
     });
 
     var html = '';
-    ['Undergraduate', 'Postgraduate', 'Super-speciality', 'Other'].forEach(function (groupName) {
+    ['Undergraduate', 'Postgraduate', superGroupName, 'Other'].forEach(function (groupName) {
       var list = groups[groupName];
       if (!list.length) return;
       html +=
@@ -90,15 +96,26 @@ window.CollegeComponents = (function () {
         '  <div class="ci-course-cards-grid">' +
         list.map(function (c) {
           var seats = c.intake || c.seats;
+          var cardSpecs = Array.isArray(c.specialisations) ? c.specialisations : [];
           return (
             '<div class="ci-course-card">' +
             '  <div class="ci-course-card-head">' +
             '    <span class="ci-course-card-name">' + esc(c.name || c.course || c.title) + '</span>' +
+            (c.programmes ? '<span class="ci-pill ci-pill-yellow">' + esc(c.programmes) + '</span>' : '') +
             '  </div>' +
             (c.degree_type ? '<div class="ci-course-card-meta"><strong>Degree:</strong> ' + esc(c.degree_type) + '</div>' : '') +
             (c.duration ? '<div class="ci-course-card-meta"><strong>Duration:</strong> ' + esc(c.duration) + '</div>' : '') +
+            (c.entrance_exam ? '<div class="ci-course-card-meta"><strong>Entrance Exam:</strong> ' + esc(c.entrance_exam) + '</div>' : '') +
             (seats ? '<div class="ci-course-card-meta"><strong>Annual Intake:</strong> ' + esc(seats) + '</div>' : '') +
+            (c.fees ? '<div class="ci-course-card-meta"><strong>Fees:</strong> ' + esc(c.fees) + '</div>' : '') +
+            (c.total_fee ? '<div class="ci-course-card-meta"><strong>Total Fee:</strong> ' + esc(c.total_fee) + '</div>' : '') +
             (c.eligibility ? '<div class="ci-course-card-meta"><strong>Eligibility:</strong> ' + esc(c.eligibility) + '</div>' : '') +
+            (cardSpecs.length
+              ? '<div class="ci-course-card-meta" style="margin-top:4px;"><strong>Includes:</strong> ' +
+                cardSpecs.map(function (s) { return esc(s); }).join(', ') +
+                '</div>'
+              : '') +
+            (c.note ? '<div style="margin-top:4px;font-size:12px;color:#581C87;background:#FAF5FF;padding:6px 8px;border-radius:6px;border:1px solid #E9D5FF;">' + esc(c.note) + '</div>' : '') +
             '</div>'
           );
         }).join('') +
@@ -133,10 +150,11 @@ window.CollegeComponents = (function () {
     }
 
     var quotas = Array.isArray(seatInfo.quotas) ? seatInfo.quotas : asArray(seatInfo);
+    var progCounts = Array.isArray(seatInfo.programme_counts) ? seatInfo.programme_counts : [];
     var html = '';
 
     if (seatInfo.total_seats || seatInfo.summary) {
-      html += '<div class="ci-info-grid-2" style="margin-bottom:14px;">';
+      html += '<div class="' + (seatInfo.total_seats && seatInfo.summary ? 'ci-info-grid-2' : '') + '" style="margin-bottom:14px;">';
       if (seatInfo.total_seats) {
         html +=
           '<div class="ci-subcard">' +
@@ -154,9 +172,16 @@ window.CollegeComponents = (function () {
       html += '</div>';
     }
 
+    if (seatInfo.campus_note) {
+      html +=
+        '<div class="ci-subcard" style="margin-bottom:14px;background:#FAF5FF !important;border-color:#E9D5FF;">' +
+        '  <div style="font-size:13.5px;color:#3B0764;font-weight:600;">' + esc(seatInfo.campus_note) + '</div>' +
+        '</div>';
+    }
+
     if (quotas.length) {
       html +=
-        '<div class="ci-table-wrap"><table class="ci-table">' +
+        '<div class="ci-table-wrap" style="margin-bottom:16px;"><table class="ci-table">' +
         '<thead><tr><th>Quota</th><th>Counselling Authority</th><th>Seat Share</th></tr></thead>' +
         '<tbody>' +
         quotas.map(function (q) {
@@ -171,40 +196,137 @@ window.CollegeComponents = (function () {
         '</tbody></table></div>';
     }
 
+    if (progCounts.length) {
+      html +=
+        '<h3 class="ci-course-group-title">Programme & Campus Overview</h3>' +
+        '<div class="ci-table-wrap"><table class="ci-table">' +
+        '<thead><tr><th>Programme</th><th>Campus</th><th>Details</th></tr></thead>' +
+        '<tbody>' +
+        progCounts.map(function (p) {
+          return (
+            '<tr>' +
+            '<td><strong>' + esc(p.programme) + '</strong></td>' +
+            '<td>' + esc(p.campus) + '</td>' +
+            '<td>' + esc(p.admission) + '</td>' +
+            '</tr>'
+          );
+        }).join('') +
+        '</tbody></table></div>';
+    }
+
+    // JIPMER-style full seat matrix table (seat_matrix_rows)
+    var seatMatrixRows = Array.isArray(seatInfo.seat_matrix_rows) ? seatInfo.seat_matrix_rows : [];
+    if (seatMatrixRows.length) {
+      var matrixNote = seatInfo.seat_matrix_note || 'JIPMER MBBS Seat Matrix 2026';
+      html +=
+        '<h3 class="ci-course-group-title" style="margin-top:16px;">' + esc(matrixNote) + '</h3>' +
+        '<div class="ci-table-wrap" style="margin-bottom:16px;overflow-x:auto;"><table class="ci-table" style="min-width:600px;">' +
+        '<thead>' +
+        '<tr>' +
+        '<th rowspan="2">Category</th>' +
+        '<th colspan="2" style="text-align:center;border-bottom:2px solid #E9D5FF;">JIPMER Karaikal</th>' +
+        '<th colspan="2" style="text-align:center;border-bottom:2px solid #E9D5FF;">JIPMER Puducherry</th>' +
+        '</tr>' +
+        '<tr>' +
+        '<th style="font-size:12px;font-weight:600;color:#581C87;">Open State Quota</th>' +
+        '<th style="font-size:12px;font-weight:600;color:#D97706;">Internal Puducherry UT Domicile</th>' +
+        '<th style="font-size:12px;font-weight:600;color:#581C87;">Open State Quota</th>' +
+        '<th style="font-size:12px;font-weight:600;color:#D97706;">Internal Puducherry UT Domicile</th>' +
+        '</tr>' +
+        '</thead>' +
+        '<tbody>' +
+        seatMatrixRows.map(function (r) {
+          var isTotal = r.category === 'Total seats';
+          var tdStyle = isTotal ? ' style="font-weight:700;background:#FAF5FF;"' : '';
+          var numStyle = isTotal ? ' style="font-weight:800;color:#581C87;background:#FAF5FF;"' : '';
+          return (
+            '<tr>' +
+            '<td' + tdStyle + '><strong>' + esc(r.category) + '</strong></td>' +
+            '<td' + numStyle + '>' + (isTotal ? '<strong>' : '') + esc(r.karaikal_open) + (isTotal ? '</strong>' : '') + '</td>' +
+            '<td' + numStyle + '>' + (isTotal ? '<strong>' : '') + esc(r.karaikal_ut) + (isTotal ? '</strong>' : '') + '</td>' +
+            '<td' + numStyle + '>' + (isTotal ? '<strong>' : '') + esc(r.puducherry_open) + (isTotal ? '</strong>' : '') + '</td>' +
+            '<td' + numStyle + '>' + (isTotal ? '<strong>' : '') + esc(r.puducherry_ut) + (isTotal ? '</strong>' : '') + '</td>' +
+            '</tr>'
+          );
+        }).join('') +
+        '</tbody></table></div>';
+    }
+
+    // Campus totals summary table
+    var campusTotals = Array.isArray(seatInfo.campus_totals) ? seatInfo.campus_totals : [];
+    if (campusTotals.length) {
+      html +=
+        '<div class="ci-table-wrap" style="margin-bottom:16px;"><table class="ci-table">' +
+        '<thead><tr><th>Campus</th><th>Total MBBS Seats</th></tr></thead>' +
+        '<tbody>' +
+        campusTotals.map(function (t) {
+          var isGrandTotal = /Total JIPMER/i.test(t.campus);
+          var rowStyle = isGrandTotal ? ' style="background:#FAF5FF;"' : '';
+          return (
+            '<tr' + rowStyle + '>' +
+            '<td><strong>' + esc(t.campus) + '</strong></td>' +
+            '<td><strong style="' + (isGrandTotal ? 'color:#581C87;font-size:16px;' : '') + '">' + esc(t.total) + '</strong></td>' +
+            '</tr>'
+          );
+        }).join('') +
+        '</tbody></table></div>';
+    }
+
     return html;
   }
 
-  // 3. Fee Structure (clean factual cards & tables, no warning labels)
+  // 3. Fee Structure (clean factual cards & tables, separates tuition from hostel)
   function renderFeeTable(feesInfo) {
     if (!feesInfo || (typeof feesInfo === 'object' && Object.keys(feesInfo).length === 0)) {
       return '';
     }
 
     var tuitionRows = Array.isArray(feesInfo.tuition_rows) ? feesInfo.tuition_rows : asArray(feesInfo);
+    var hostelOnetimeRows = Array.isArray(feesInfo.hostel_and_onetime_rows) ? feesInfo.hostel_and_onetime_rows : [];
     var otherCharges = Array.isArray(feesInfo.other_charges) ? feesInfo.other_charges : [];
+    var hasTotalFeeCol = tuitionRows.some(function (f) { return Boolean(f.total_fee); });
     var html = '';
 
     if (feesInfo.mbbs_summary) {
       html +=
         '<div class="ci-subcard" style="margin-bottom:16px;background:#FAF5FF !important;border-color:#E9D5FF;">' +
         '  <div class="ci-subcard-title" style="color:#581C87 !important;">MBBS Course Fee Summary</div>' +
-        '  <div class="ci-subcard-val" style="font-size:20px;color:#3B0764 !important;">' + esc(feesInfo.mbbs_summary) + '</div>' +
+        '  <div class="ci-subcard-val" style="font-size:18px;color:#3B0764 !important;">' + esc(feesInfo.mbbs_summary) + '</div>' +
         '</div>';
     }
 
     if (tuitionRows.length) {
       html +=
-        '<h3 class="ci-course-group-title" style="margin-top:4px;">Course-Wise Tuition Fee</h3>' +
-        '<div class="ci-table-wrap" style="margin-bottom:16px;"><table class="ci-table">' +
-        '<thead><tr><th>Course</th><th>Tuition Fee</th><th>Details</th></tr></thead>' +
+        '<h3 class="ci-course-group-title" style="margin-top:4px;">Course-Wise Tuition & Total Fee</h3>' +
+        '<div class="ci-table-wrap" style="margin-bottom:18px;"><table class="ci-table">' +
+        '<thead><tr><th>Course</th><th>Tuition Fee</th><th>' + (hasTotalFeeCol ? 'Total Fee' : 'Details') + '</th></tr></thead>' +
         '<tbody>' +
         tuitionRows.map(function (f) {
           var feeText = f.fee || f.reported_fee || (f.annual_fee || f.amount ? formatCurrency(f.annual_fee || f.amount) : '');
+          var thirdCol = hasTotalFeeCol ? '<strong>' + esc(f.total_fee || '--') + '</strong>' : '<span style="font-size:13px;color:#475569;">' + esc(f.notes || '') + '</span>';
           return (
             '<tr>' +
             '<td><strong>' + esc(f.course || f.title) + '</strong></td>' +
             '<td><strong>' + esc(feeText) + '</strong></td>' +
-            '<td style="font-size:13px;color:#475569;">' + esc(f.notes || '') + '</td>' +
+            '<td>' + thirdCol + '</td>' +
+            '</tr>'
+          );
+        }).join('') +
+        '</tbody></table></div>';
+    }
+
+    if (hostelOnetimeRows.length) {
+      html +=
+        '<h3 class="ci-course-group-title">Hostel & One-Time Fees (Separate from Tuition)</h3>' +
+        '<div class="ci-table-wrap" style="margin-bottom:14px;"><table class="ci-table">' +
+        '<thead><tr><th>Course</th><th>Hostel Fee</th><th>One-Time Fee</th></tr></thead>' +
+        '<tbody>' +
+        hostelOnetimeRows.map(function (h) {
+          return (
+            '<tr>' +
+            '<td><strong>' + esc(h.course) + '</strong></td>' +
+            '<td><strong>' + esc(h.hostel_fee) + '</strong></td>' +
+            '<td><strong>' + esc(h.onetime_fee) + '</strong></td>' +
             '</tr>'
           );
         }).join('') +
@@ -228,11 +350,15 @@ window.CollegeComponents = (function () {
         '</tbody></table></div>';
     }
 
+    if (feesInfo.fee_note) {
+      html += '<p style="font-size:13px;color:#475569;margin:10px 0 0 0;line-height:1.5;">' + esc(feesInfo.fee_note) + '</p>';
+    }
+
     return html;
   }
 
   // 4. NEET UG Final Closing AIR Comparison + SVG Chart (NO round-wise records, NO warning banners)
-  function renderCutoffComparison(cutoffs, selectedQuota, selectedCategory) {
+  function renderCutoffComparison(cutoffs, selectedQuota, selectedCategory, selectedYear) {
     var rows = Array.isArray(cutoffs) ? cutoffs : [];
     if (!rows.length) return '';
 
@@ -245,18 +371,40 @@ window.CollegeComponents = (function () {
       ? selectedQuota
       : availableQuotas[0];
     var catFilter = selectedCategory || 'All';
+    var yearFilter = selectedYear || 'All';
 
     var filtered = rows.filter(function (r) { return r.quota === quota; });
     if (!filtered.length) return '';
 
-    var years = [2024, 2025, 2026];
-    var allCats = ['General', 'EWS', 'OBC', 'SC', 'ST'];
+    var allYears = [2024, 2025, 2026];
+    var visibleYears = yearFilter === 'All'
+      ? allYears
+      : allYears.filter(function (y) { return String(y) === String(yearFilter); });
+    if (!visibleYears.length) visibleYears = allYears;
+
+    var allCats = ['General', 'OBC', 'EWS', 'SC', 'ST'];
     var categories = catFilter === 'All' ? allCats : allCats.filter(function (c) { return c === catFilter; });
 
     var map = {};
+    var sampleRow = filtered[0] || {};
     filtered.forEach(function (r) {
       map[r.category + '_' + r.academic_year] = r;
     });
+
+    var metaPills = [];
+    if (sampleRow.course) metaPills.push('Course: ' + sampleRow.course);
+    if (sampleRow.campus) metaPills.push('Campus: ' + sampleRow.campus);
+    if (sampleRow.quota) metaPills.push('Quota: ' + sampleRow.quota);
+    if (sampleRow.counselling_authority) metaPills.push('Authority: ' + sampleRow.counselling_authority);
+    if (sampleRow.examination) metaPills.push('Exam: ' + sampleRow.examination);
+
+    var metaBarHtml = metaPills.length
+      ? '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">' +
+        metaPills.map(function (m) {
+          return '<span class="ci-pill ci-pill-purple">' + esc(m) + '</span>';
+        }).join('') +
+        '</div>'
+      : '';
 
     var controlsHtml =
       '<div class="ci-cutoff-controls">' +
@@ -265,14 +413,25 @@ window.CollegeComponents = (function () {
         return '<button type="button" class="ci-quota-tab' + (q === quota ? ' active' : '') + '" data-quota="' + esc(q) + '">' + esc(q) + '</button>';
       }).join('') +
       '  </div>' +
-      '  <div style="display:flex;align-items:center;gap:8px;">' +
-      '    <label for="ciCutoffCatSelect" style="font-size:12.5px;font-weight:600;color:#475569;">Category:</label>' +
-      '    <select id="ciCutoffCatSelect" class="ci-select" style="width:auto;height:36px;min-width:130px;">' +
-      '      <option value="All"' + (catFilter === 'All' ? ' selected' : '') + '>All Categories</option>' +
+      '  <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">' +
+      '    <div style="display:flex;align-items:center;gap:8px;">' +
+      '      <label for="ciCutoffYearSelect" style="font-size:12.5px;font-weight:600;color:#475569;">Year:</label>' +
+      '      <select id="ciCutoffYearSelect" class="ci-select" style="width:auto;height:36px;min-width:130px;">' +
+      '        <option value="All"' + (String(yearFilter) === 'All' ? ' selected' : '') + '>2024–2026</option>' +
+      allYears.map(function (yr) {
+        return '<option value="' + yr + '"' + (String(yearFilter) === String(yr) ? ' selected' : '') + '>' + yr + '</option>';
+      }).join('') +
+      '      </select>' +
+      '    </div>' +
+      '    <div style="display:flex;align-items:center;gap:8px;">' +
+      '      <label for="ciCutoffCatSelect" style="font-size:12.5px;font-weight:600;color:#475569;">Category:</label>' +
+      '      <select id="ciCutoffCatSelect" class="ci-select" style="width:auto;height:36px;min-width:130px;">' +
+      '        <option value="All"' + (catFilter === 'All' ? ' selected' : '') + '>All Categories</option>' +
       allCats.map(function (cat) {
         return '<option value="' + cat + '"' + (catFilter === cat ? ' selected' : '') + '>' + cat + '</option>';
       }).join('') +
-      '    </select>' +
+      '      </select>' +
+      '    </div>' +
       '  </div>' +
       '</div>';
 
@@ -280,16 +439,16 @@ window.CollegeComponents = (function () {
       '<div class="ci-table-wrap"><table class="ci-table">' +
       '<thead><tr>' +
       '<th>Category</th>' +
-      '<th>2024 Final Closing AIR</th>' +
-      '<th>2025 Final Closing AIR</th>' +
-      '<th class="ci-latest-year-col">2026 Final Closing AIR</th>' +
+      visibleYears.map(function (yr) {
+        return '<th' + (yr === 2026 ? ' class="ci-latest-year-col"' : '') + '>' + yr + ' Final Closing AIR</th>';
+      }).join('') +
       '</tr></thead>' +
       '<tbody>' +
       categories.map(function (cat) {
         return (
           '<tr>' +
           '<td><strong>' + esc(cat) + '</strong></td>' +
-          years.map(function (yr) {
+          visibleYears.map(function (yr) {
             var rec = map[cat + '_' + yr];
             var tdCls = yr === 2026 ? ' class="ci-latest-year-col"' : '';
             if (!rec || rec.final_closing_rank === null || rec.final_closing_rank === undefined) {
@@ -302,9 +461,9 @@ window.CollegeComponents = (function () {
       }).join('') +
       '</tbody></table></div>';
 
-    var chartHtml = renderCutoffSvgChart(categories, years, map);
+    var chartHtml = renderCutoffSvgChart(categories, allYears, map);
 
-    return controlsHtml + tableHtml + chartHtml;
+    return metaBarHtml + controlsHtml + tableHtml + chartHtml;
   }
 
   function renderCutoffSvgChart(categories, years, map) {
@@ -390,13 +549,15 @@ window.CollegeComponents = (function () {
   // 5. Admission Process & Eligibility
   function renderAdmissionProcess(admissionInfo, eligibility) {
     var steps = admissionInfo && Array.isArray(admissionInfo.steps) ? admissionInfo.steps : [];
+    var otherProgs = admissionInfo && Array.isArray(admissionInfo.other_programmes) ? admissionInfo.other_programmes : [];
     var docs = eligibility && Array.isArray(eligibility.required_documents) ? eligibility.required_documents : [];
 
-    if (!steps.length && !docs.length) return '';
+    if (!steps.length && !otherProgs.length && !docs.length) return '';
 
     var html = '';
     if (steps.length) {
       html +=
+        '<h3 class="ci-course-group-title">MBBS Admission Process</h3>' +
         '<div class="ci-stepper">' +
         steps.map(function (s, idx) {
           return (
@@ -411,7 +572,7 @@ window.CollegeComponents = (function () {
     }
 
     if (admissionInfo && (admissionInfo.aiq_instructions || admissionInfo.state_instructions)) {
-      html += '<div class="ci-info-grid-2" style="margin-bottom:18px;">';
+      html += '<div class="' + (admissionInfo.aiq_instructions && admissionInfo.state_instructions ? 'ci-info-grid-2' : '') + '" style="margin-bottom:18px;">';
       if (admissionInfo.aiq_instructions) {
         html += '<div class="ci-subcard"><div class="ci-subcard-title">All India Quota (MCC)</div><div style="font-size:13.5px;color:#334155;line-height:1.55;">' + esc(admissionInfo.aiq_instructions) + '</div></div>';
       }
@@ -419,6 +580,24 @@ window.CollegeComponents = (function () {
         html += '<div class="ci-subcard"><div class="ci-subcard-title">Gujarat State Counselling (ACPUGMEC)</div><div style="font-size:13.5px;color:#334155;line-height:1.55;">' + esc(admissionInfo.state_instructions) + '</div></div>';
       }
       html += '</div>';
+    }
+
+    if (otherProgs.length) {
+      html += '<div class="ci-info-grid-2" style="margin-bottom:18px;">' +
+        otherProgs.map(function (prog) {
+          var progSteps = Array.isArray(prog.steps) ? prog.steps : [];
+          return (
+            '<div class="ci-subcard">' +
+            '  <div class="ci-subcard-title">' + esc(prog.title) + '</div>' +
+            '  <ul style="margin:8px 0 0 0;padding-left:18px;display:flex;flex-direction:column;gap:6px;font-size:13.5px;color:#334155;">' +
+            progSteps.map(function (st) {
+              return '<li>' + esc(st) + '</li>';
+            }).join('') +
+            '  </ul>' +
+            '</div>'
+          );
+        }).join('') +
+        '</div>';
     }
 
     if (eligibility && (eligibility.eligibility_summary || docs.length)) {
@@ -452,6 +631,7 @@ window.CollegeComponents = (function () {
             '<div class="ci-subcard">' +
             (it.category ? '<div class="ci-subcard-title">' + esc(it.category) + '</div>' : '') +
             '  <div class="ci-subcard-val" style="font-size:15px;margin-bottom:4px;">' + esc(it.name) + '</div>' +
+            (it.metric ? '<div style="display:inline-block;margin-bottom:6px;" class="ci-pill ci-pill-purple">' + esc(it.metric) + '</div>' : '') +
             (it.detail ? '<div style="font-size:12.5px;color:#475569;line-height:1.45;">' + esc(it.detail) + '</div>' : '') +
             '</div>'
           );
@@ -464,11 +644,17 @@ window.CollegeComponents = (function () {
       if (hostelInfo.available) {
         html += '<div class="ci-subcard"><div class="ci-subcard-title">Hostels</div><div style="font-size:14px;font-weight:600;color:#0F172A;">' + esc(hostelInfo.available) + '</div></div>';
       }
+      if (hostelInfo.capacity) {
+        html += '<div class="ci-subcard"><div class="ci-subcard-title">Accommodation Capacity</div><div style="font-size:14px;font-weight:700;color:#581C87;">' + esc(hostelInfo.capacity) + '</div></div>';
+      }
       if (hostelInfo.room_types) {
         html += '<div class="ci-subcard"><div class="ci-subcard-title">Room Options</div><div style="font-size:14px;font-weight:600;color:#0F172A;">' + esc(hostelInfo.room_types) + '</div></div>';
       }
       if (hostelInfo.annual_fee) {
         html += '<div class="ci-subcard"><div class="ci-subcard-title">Annual Hostel Fee</div><div style="font-size:14px;font-weight:700;color:#581C87;">' + formatCurrency(hostelInfo.annual_fee) + ' per year</div></div>';
+      }
+      if (hostelInfo.fee_summary) {
+        html += '<div class="ci-subcard"><div class="ci-subcard-title">Course-Wise Hostel Fees</div><div style="font-size:13.5px;font-weight:600;color:#0F172A;">' + esc(hostelInfo.fee_summary) + '</div></div>';
       }
       if (hostelInfo.deposit) {
         html += '<div class="ci-subcard"><div class="ci-subcard-title">Hostel Deposit</div><div style="font-size:14px;font-weight:700;color:#0F172A;">' + esc(hostelInfo.deposit) + '</div></div>';
@@ -503,15 +689,26 @@ window.CollegeComponents = (function () {
       { label: 'Associated Hospital', val: hospitalInfo.hospital_name },
       { label: 'Hospital Address', val: hospitalInfo.address },
       { label: 'Bed Capacity', val: hospitalInfo.bed_count },
+      { label: 'Hospital Blocks', val: hospitalInfo.blocks_count },
       { label: 'Emergency Services', val: hospitalInfo.emergency_services },
-      { label: 'OPD Facilities', val: hospitalInfo.opd_facilities },
-      { label: 'Clinical Training', val: hospitalInfo.clinical_training || hospitalInfo.patient_exposure }
+      { label: 'OPD & Diagnostic Facilities', val: hospitalInfo.opd_facilities },
+      { label: 'Clinical Exposure & Training', val: hospitalInfo.clinical_training || hospitalInfo.patient_exposure }
     ].filter(function (i) { return i.val !== null && i.val !== undefined && i.val !== ''; });
 
     if (cards.length) {
       html += '<div class="ci-info-grid-2">' +
         cards.map(function (i) {
           return '<div class="ci-subcard"><div class="ci-subcard-title">' + esc(i.label) + '</div><div style="font-size:14px;font-weight:500;color:#0F172A;line-height:1.5;">' + esc(i.val) + '</div></div>';
+        }).join('') +
+        '</div>';
+    }
+
+    if (Array.isArray(hospitalInfo.service_categories) && hospitalInfo.service_categories.length) {
+      html +=
+        '<h3 class="ci-course-group-title" style="margin-top:16px;">Available Service Categories</h3>' +
+        '<div class="ci-spec-wrap">' +
+        hospitalInfo.service_categories.map(function (s) {
+          return '<span class="ci-pill ci-pill-purple"><i class="fa-solid fa-hospital-user"></i> ' + esc(s) + '</span>';
         }).join('') +
         '</div>';
     }
@@ -528,16 +725,109 @@ window.CollegeComponents = (function () {
   }
 
   // 8. Placement & Career Data
+  function renderPlacementChart(programmes) {
+    if (!programmes || !programmes.length) return '';
+    var maxTotal = 0;
+    programmes.forEach(function (p) {
+      var tot = Number(p.total_students) || 0;
+      if (tot > maxTotal) maxTotal = tot;
+    });
+    if (!maxTotal) return '';
+
+    var svgW = 680;
+    var svgH = 220;
+    var padL = 48;
+    var padB = 34;
+    var padT = 18;
+    var plotW = svgW - padL - 20;
+    var plotH = svgH - padT - padB;
+    var groupW = plotW / programmes.length;
+    var barW = Math.min(26, (groupW - 22) / 2);
+
+    var barsSvg = '';
+    programmes.forEach(function (p, idx) {
+      var tot = Number(p.total_students) || 0;
+      var pl = Number(p.placed) || 0;
+      var gx = padL + idx * groupW + (groupW - barW * 2 - 6) / 2;
+      var h1 = tot > 0 ? Math.max(4, Math.round((tot / maxTotal) * plotH)) : 0;
+      var h2 = pl > 0 ? Math.max(4, Math.round((pl / maxTotal) * plotH)) : 0;
+      barsSvg +=
+        '<rect x="' + gx + '" y="' + (padT + plotH - h1) + '" width="' + barW + '" height="' + h1 + '" rx="4" fill="#CBD5E1">' +
+        '<title>' + esc(p.programme) + ' Total Students: ' + tot + '</title></rect>' +
+        '<rect x="' + (gx + barW + 6) + '" y="' + (padT + plotH - h2) + '" width="' + barW + '" height="' + h2 + '" rx="4" fill="#7B2FF7">' +
+        '<title>' + esc(p.programme) + ' Placed: ' + pl + ' (' + esc(p.median_salary) + ')</title></rect>' +
+        '<text x="' + (padL + idx * groupW + groupW / 2) + '" y="' + (svgH - 10) + '" text-anchor="middle" font-size="11.5" font-weight="600" fill="#334155">' +
+        esc(p.programme) + '</text>';
+    });
+
+    var gridSvg = '';
+    [0, 0.5, 1].forEach(function (frac) {
+      var y = Math.round(padT + plotH * (1 - frac));
+      var label = Math.round(maxTotal * frac);
+      gridSvg +=
+        '<line x1="' + padL + '" y1="' + y + '" x2="' + (svgW - 10) + '" y2="' + y + '" stroke="#E2E8F0" stroke-dasharray="3 3" />' +
+        '<text x="' + (padL - 8) + '" y="' + (y + 4) + '" text-anchor="end" font-size="10.5" fill="#64748B">' + label + '</text>';
+    });
+
+    return (
+      '<div class="ci-chart-card">' +
+      '  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">' +
+      '    <strong style="font-size:13.5px;color:#3B0764;">Programme-Wise Placement Comparison (2025)</strong>' +
+      '    <div class="ci-chart-legend" style="margin:0;">' +
+      '      <span><span class="ci-legend-dot" style="background:#CBD5E1;"></span>Total Students</span>' +
+      '      <span><span class="ci-legend-dot" style="background:#7B2FF7;"></span>Placed</span>' +
+      '    </div>' +
+      '  </div>' +
+      '  <div style="width:100%;overflow-x:auto;">' +
+      '    <svg viewBox="0 0 ' + svgW + ' ' + svgH + '" style="width:100%;min-width:440px;height:auto;display:block;" role="img" aria-label="Placement Comparison Chart">' +
+      gridSvg + barsSvg +
+      '    </svg>' +
+      '  </div>' +
+      '</div>'
+    );
+  }
+
   function renderPlacementSection(placementData) {
-    if (!placementData || (!Array.isArray(placementData.rows) && !placementData.internship_and_careers)) {
+    if (!placementData || (!Array.isArray(placementData.rows) && !Array.isArray(placementData.programmes) && !placementData.internship_and_careers)) {
       return '';
     }
 
     var rows = Array.isArray(placementData.rows) ? placementData.rows : [];
+    var programmes = Array.isArray(placementData.programmes) ? placementData.programmes : [];
     var html = '';
 
     if (placementData.label) {
       html += '<h3 class="ci-course-group-title">' + esc(placementData.label) + '</h3>';
+    }
+
+    if (programmes.length) {
+      html +=
+        '<div class="ci-info-grid-3" style="margin-bottom:16px;">' +
+        programmes.map(function (p) {
+          return (
+            '<div class="ci-subcard" style="background:#FAF5FF !important;border-color:#E9D5FF;">' +
+            '  <div class="ci-subcard-title" style="color:#581C87 !important;">' + esc(p.programme) + ' Median Salary</div>' +
+            '  <div class="ci-subcard-val" style="font-size:20px;color:#3B0764 !important;">' + esc(p.median_salary) + '</div>' +
+            '  <div style="font-size:12px;color:#475569;margin-top:4px;">Placed: <strong>' + esc(p.placed) + '</strong> / ' + esc(p.total_students) + '</div>' +
+            '</div>'
+          );
+        }).join('') +
+        '</div>' +
+        '<div class="ci-table-wrap" style="margin-bottom:16px;"><table class="ci-table">' +
+        '<thead><tr><th>Programme</th><th>Total Students</th><th>Placed</th><th>Median Salary</th></tr></thead>' +
+        '<tbody>' +
+        programmes.map(function (p) {
+          return (
+            '<tr>' +
+            '<td><strong>' + esc(p.programme) + '</strong></td>' +
+            '<td>' + esc(p.total_students) + '</td>' +
+            '<td><strong>' + esc(p.placed) + '</strong></td>' +
+            '<td><strong style="color:#581C87;">' + esc(p.median_salary) + '</strong></td>' +
+            '</tr>'
+          );
+        }).join('') +
+        '</tbody></table></div>' +
+        renderPlacementChart(programmes);
     }
 
     if (rows.length) {
@@ -562,8 +852,8 @@ window.CollegeComponents = (function () {
 
     if (placementData.internship_and_careers) {
       html +=
-        '<div class="ci-subcard">' +
-        '  <div class="ci-subcard-title">Internship & Career Opportunities</div>' +
+        '<div class="ci-subcard" style="margin-top:16px;">' +
+        '  <div class="ci-subcard-title">Placement & Career Notes</div>' +
         '  <div style="font-size:13.5px;color:#334155;line-height:1.6;">' + esc(placementData.internship_and_careers) + '</div>' +
         '</div>';
     }
@@ -575,9 +865,10 @@ window.CollegeComponents = (function () {
   function renderRankingCards(rankingInfo, recognition) {
     var recs = Array.isArray(recognition) ? recognition : [];
     var rankings = asArray(rankingInfo && rankingInfo.rankings ? rankingInfo.rankings : rankingInfo);
+    var comparison = rankingInfo && Array.isArray(rankingInfo.comparison) ? rankingInfo.comparison : [];
     var nirfRank = rankingInfo && !Array.isArray(rankingInfo) ? rankingInfo.nirf_rank : null;
 
-    if (!recs.length && !rankings.length && !nirfRank) return '';
+    if (!recs.length && !rankings.length && !nirfRank && !comparison.length) return '';
 
     var html = '<div class="ci-info-grid-3">';
     if (nirfRank) {
@@ -588,14 +879,42 @@ window.CollegeComponents = (function () {
         '</div>';
     }
     rankings.forEach(function (r) {
-      if (nirfRank && /nirf/i.test(r.agency || '')) return;
+      if (
+        nirfRank &&
+        /^nirf$/i.test(r.agency || '') &&
+        String(r.category || '') === String(rankingInfo.nirf_category || 'Medical') &&
+        String(r.year || '') === String(rankingInfo.nirf_year || '')
+      ) {
+        return;
+      }
       html +=
         '<div class="ci-subcard">' +
         '<div class="ci-subcard-title">' + esc(r.agency || r.body || 'Ranking') + (r.category ? ' • ' + esc(r.category) : '') + (r.year ? ' (' + esc(r.year) + ')' : '') + '</div>' +
-        '<div class="ci-subcard-val">#' + esc(r.rank || r.value) + '</div>' +
+        '<div class="ci-subcard-val" style="font-size:20px;color:#581C87;">#' + esc(r.rank || r.value) + '</div>' +
         '</div>';
     });
     html += '</div>';
+
+    if (comparison.length) {
+      html +=
+        '<div class="ci-subcard" style="margin-top:14px;background:#FAF5FF !important;border-color:#E9D5FF;">' +
+        '  <div class="ci-subcard-title" style="color:#581C87 !important;margin-bottom:10px;">Ranking Comparison Summary</div>' +
+        '  <div class="ci-table-wrap"><table class="ci-table">' +
+        '    <thead><tr><th>Ranking Benchmark</th><th>2024</th><th>Latest (2025 / 2026)</th><th>Trend / Note</th></tr></thead>' +
+        '    <tbody>' +
+        comparison.map(function (c) {
+          return (
+            '<tr>' +
+            '<td><strong>' + esc(c.label) + '</strong></td>' +
+            '<td>' + esc(c.prev || '--') + '</td>' +
+            '<td><strong style="color:#581C87;">' + esc(c.current) + '</strong></td>' +
+            '<td style="font-size:13px;color:#475569;">' + esc(c.trend || '--') + '</td>' +
+            '</tr>'
+          );
+        }).join('') +
+        '    </tbody></table></div>' +
+        '</div>';
+    }
 
     if (recs.length) {
       html +=
@@ -610,9 +929,28 @@ window.CollegeComponents = (function () {
     return html;
   }
 
+  function renderStarIcons(rating, outOf) {
+    var score = Number(rating) || 0;
+    var max = Number(outOf) || 5;
+    var stars = '';
+    for (var i = 1; i <= max; i++) {
+      if (score >= i - 0.15) {
+        stars += '<i class="fa-solid fa-star" style="color:#F59E0B;"></i>';
+      } else if (score >= i - 0.65) {
+        stars += '<i class="fa-solid fa-star-half-stroke" style="color:#F59E0B;"></i>';
+      } else {
+        stars += '<i class="fa-regular fa-star" style="color:#CBD5E1;"></i>';
+      }
+    }
+    return '<span style="display:inline-flex;gap:3px;font-size:13px;" aria-label="' + esc(score + ' out of ' + max + ' stars') + '">' + stars + '</span>';
+  }
+
   // 10. Student Ratings
   function renderReviewRatings(reviewsInfo) {
     var avg = reviewsInfo && !Array.isArray(reviewsInfo) ? reviewsInfo.average_rating : null;
+    var totalReviews = reviewsInfo && !Array.isArray(reviewsInfo) ? reviewsInfo.total_reviews : null;
+    var decimals = reviewsInfo && typeof reviewsInfo.decimal_places === 'number' ? reviewsInfo.decimal_places : 2;
+    var useStarCards = Boolean(reviewsInfo && reviewsInfo.star_cards);
     var params = reviewsInfo && Array.isArray(reviewsInfo.parameters) ? reviewsInfo.parameters : [];
     var items = asArray(reviewsInfo && reviewsInfo.reviews ? reviewsInfo.reviews : reviewsInfo);
 
@@ -623,7 +961,39 @@ window.CollegeComponents = (function () {
       html += '<h3 class="ci-course-group-title">' + esc(reviewsInfo.label) + '</h3>';
     }
 
-    if (params.length) {
+    if (avg && totalReviews) {
+      html +=
+        '<div class="ci-subcard" style="margin-bottom:16px;background:#FAF5FF !important;border-color:#E9D5FF;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">' +
+        '  <div style="display:flex;align-items:center;gap:14px;">' +
+        '    <div style="font-size:32px;font-weight:800;color:#581C87;">' + Number(avg).toFixed(decimals) + '<span style="font-size:16px;color:#64748B;">/5</span></div>' +
+        '    <div>' +
+        '      <div>' + renderStarIcons(avg, 5) + '</div>' +
+        '      <div style="font-size:13px;color:#475569;margin-top:3px;">Overall Student Rating' + (totalReviews ? ' • Based on ' + esc(totalReviews) + ' student reviews' : '') + '</div>' +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+    }
+
+    if (params.length && useStarCards) {
+      html +=
+        '<div class="ci-info-grid-3" style="margin-bottom:14px;">' +
+        params.map(function (p) {
+          var val = Number(p.rating) || 0;
+          var outOf = Number(p.out_of) || 5;
+          var pct = Math.max(0, Math.min(100, (val / outOf) * 100));
+          return (
+            '<div class="ci-subcard">' +
+            '  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">' +
+            '    <strong style="font-size:14px;color:#0F172A;">' + esc(p.name) + '</strong>' +
+            '    <strong style="font-size:14px;color:#581C87;">' + val.toFixed(decimals) + '/' + outOf + '</strong>' +
+            '  </div>' +
+            '  <div style="margin-bottom:8px;">' + renderStarIcons(val, outOf) + '</div>' +
+            '  <div class="ci-rating-track"><div class="ci-rating-fill" style="width:' + pct + '%;"></div></div>' +
+            '</div>'
+          );
+        }).join('') +
+        '</div>';
+    } else if (params.length) {
       html +=
         '<div style="display:flex;flex-direction:column;gap:12px;margin-bottom:14px;">' +
         params.map(function (p) {
@@ -633,7 +1003,7 @@ window.CollegeComponents = (function () {
             '<div class="ci-rating-row">' +
             '  <strong style="color:#0F172A;">' + esc(p.name) + '</strong>' +
             '  <div class="ci-rating-track"><div class="ci-rating-fill" style="width:' + pct + '%;"></div></div>' +
-            '  <strong style="text-align:right;color:#581C87;">' + val.toFixed(2) + '/' + (p.out_of || 5) + '</strong>' +
+            '  <strong style="text-align:right;color:#581C87;">' + val.toFixed(decimals) + '/' + (p.out_of || 5) + '</strong>' +
             '</div>'
           );
         }).join('') +
@@ -703,10 +1073,11 @@ window.CollegeComponents = (function () {
           return (
             '<div class="ci-subcard" style="display:flex;gap:12px;align-items:center;">' +
             (photo
-              ? '<img src="' + esc(photo) + '" alt="' + esc(m.name || 'Faculty member') + '" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" />'
-              : '<div style="width:48px;height:48px;border-radius:50%;background:#FAF5FF;color:#581C87;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="fa-solid fa-user-doctor"></i></div>') +
+              ? '<img src="' + esc(photo) + '" alt="' + esc(m.name || 'Faculty member') + '" style="width:52px;height:52px;border-radius:50%;object-fit:cover;flex-shrink:0;" />'
+              : '<div style="width:52px;height:52px;border-radius:50%;background:#FAF5FF;color:#581C87;display:flex;align-items:center;justify-content:center;flex-shrink:0;"><i class="fa-solid fa-user-doctor"></i></div>') +
             '<div><div style="font-weight:700;font-size:14px;color:#0F172A;">' + esc(m.name) + '</div>' +
             (m.designation ? '<div style="font-size:12px;color:#581C87;font-weight:600;">' + esc(m.designation) + '</div>' : '') +
+            (m.qualification ? '<div style="font-size:12px;color:#475569;">' + esc(m.qualification) + '</div>' : '') +
             (m.department ? '<div style="font-size:12px;color:#64748B;">' + esc(m.department) + '</div>' : '') +
             '</div></div>'
           );

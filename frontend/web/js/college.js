@@ -55,6 +55,7 @@
     activeTab: 'overview',
     selectedQuota: 'All India Quota (15%)',
     selectedCutoffCat: 'All',
+    selectedCutoffYear: 'All',
     selectedGalleryCat: 'All'
   };
 
@@ -794,6 +795,7 @@
       profileState.activeTab = 'overview';
       profileState.selectedQuota = 'All India Quota (15%)';
       profileState.selectedCutoffCat = 'All';
+      profileState.selectedCutoffYear = 'All';
       profileState.selectedGalleryCat = 'All';
 
       window.collegeDataCache[slug] = college;
@@ -834,22 +836,31 @@
     var phone = cInfo.phone || col.contact_number || '';
     var genEmail = cInfo.general_email || col.email || '';
     var admEmail = cInfo.admission_email || '';
+    var hasDirectContact = Boolean(phone || genEmail || admEmail);
     var fullAddress = cInfo.address || [col.address, col.city, col.state, col.pincode, col.country].filter(Boolean).join(', ');
     var mapsUrl = safeUrl(cInfo.maps_url) ||
       (fullAddress ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(col.college_name + ' ' + fullAddress) : '');
+    var embedMapUrl = safeUrl(cInfo.embed_map_url);
     var waMsg = encodeURIComponent('Hi DC NEET Counselling, I want guidance regarding ' + col.college_name + (col.city ? ', ' + col.city : '') + '.');
     var waUrl = (safeUrl(cInfo.counselling_whatsapp_url) || DC_WHATSAPP_BASE) + '?text=' + waMsg;
 
-    return (
-      '<div class="ci-info-grid-2">' +
-      '  <div class="ci-subcard">' +
-      '    <div class="ci-subcard-title">Phone & Emails</div>' +
-      '    <div style="display:flex;flex-direction:column;gap:8px;font-size:14px;color:#0F172A;">' +
-      '      <div><strong>Phone:</strong> ' + (phone ? '<a href="tel:' + esc(phone) + '" style="color:#581C87;font-weight:700;">' + esc(phone) + '</a>' : '--') + '</div>' +
-      '      <div><strong>General Email:</strong> ' + (genEmail ? '<a href="mailto:' + esc(genEmail) + '" style="color:#581C87;">' + esc(genEmail) + '</a>' : '--') + '</div>' +
-      (admEmail ? '<div><strong>Admission Email:</strong> <a href="mailto:' + esc(admEmail) + '" style="color:#581C87;">' + esc(admEmail) + '</a></div>' : '') +
-      '    </div>' +
-      '  </div>' +
+    var leftCardHtml = hasDirectContact
+      ? '  <div class="ci-subcard">' +
+        '    <div class="ci-subcard-title">Phone & Emails</div>' +
+        '    <div style="display:flex;flex-direction:column;gap:8px;font-size:14px;color:#0F172A;">' +
+        (phone ? '      <div><strong>Phone:</strong> <a href="tel:' + esc(phone) + '" style="color:#581C87;font-weight:700;">' + esc(phone) + '</a></div>' : '') +
+        (genEmail ? '      <div><strong>General Email:</strong> <a href="mailto:' + esc(genEmail) + '" style="color:#581C87;">' + esc(genEmail) + '</a></div>' : '') +
+        (admEmail ? '      <div><strong>Admission Email:</strong> <a href="mailto:' + esc(admEmail) + '" style="color:#581C87;">' + esc(admEmail) + '</a></div>' : '') +
+        '    </div>' +
+        '  </div>'
+      : '  <div class="ci-subcard">' +
+        '    <div class="ci-subcard-title">Institution Details</div>' +
+        '    <div style="font-size:15px;font-weight:700;color:#3B0764;margin-bottom:6px;">' + esc(col.college_name) + '</div>' +
+        (col.short_name ? '<div style="font-size:13px;color:#581C87;font-weight:600;margin-bottom:8px;">' + esc(col.short_name) + '</div>' : '') +
+        '    <div style="font-size:13.5px;color:#475569;line-height:1.55;"><strong>Location:</strong> ' + esc(fullAddress || '--') + '</div>' +
+        '  </div>';
+
+    var rightCardHtml =
       '  <div class="ci-subcard">' +
       '    <div class="ci-subcard-title">Campus Address & Directions</div>' +
       '    <div style="font-size:14px;color:#0F172A;line-height:1.55;margin-bottom:12px;">' + esc(fullAddress || '--') + '</div>' +
@@ -857,9 +868,15 @@
       (mapsUrl ? '<a href="' + esc(mapsUrl) + '" target="_blank" rel="noopener noreferrer" class="ci-btn-outline"><i class="fa-solid fa-map-location-dot"></i> Open in Google Maps</a>' : '') +
       '      <a href="' + esc(waUrl) + '" target="_blank" rel="noopener noreferrer" class="ci-btn-whatsapp"><i class="fa-brands fa-whatsapp"></i> DC NEET Counselling Enquiry</a>' +
       '    </div>' +
-      '  </div>' +
-      '</div>'
-    );
+      '  </div>';
+
+    var mapEmbedHtml = embedMapUrl
+      ? '<div class="ci-map-wrap" style="margin-top:16px;">' +
+        '  <iframe title="' + esc(col.college_name) + ' Location Map" src="' + esc(embedMapUrl) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>' +
+        '</div>'
+      : '';
+
+    return '<div class="ci-info-grid-2">' + leftCardHtml + rightCardHtml + '</div>' + mapEmbedHtml;
   }
 
   function renderRelatedColleges(related) {
@@ -872,21 +889,33 @@
   }
 
   function renderOverviewTab(col) {
-    var locationText = [col.city, col.state].filter(Boolean).join(', ');
+    var locationText = [col.city, col.state, col.country].filter(Boolean).join(', ');
     var recList = Array.isArray(col.recognition) ? col.recognition : [];
     var recText = recList.map(function (r) { return typeof r === 'string' ? r : (r.name || r.body || ''); }).filter(Boolean).join(', ');
     var intakeVal = col.mbbs_annual_intake || (col.seat_information && col.seat_information.total_seats) || null;
     var nirfRank = col.ranking_information && col.ranking_information.nirf_rank ? '#' + col.ranking_information.nirf_rank : null;
+    var nirfOverall = col.ranking_information && col.ranking_information.nirf_overall_rank ? '#' + col.ranking_information.nirf_overall_rank : null;
+    var campusItem = col.infrastructure_information && Array.isArray(col.infrastructure_information.items)
+      ? col.infrastructure_information.items.find(function (it) { return /^campus$/i.test(it.name || ''); })
+      : null;
+    var campusArea = campusItem && campusItem.metric ? campusItem.metric : null;
+    var hospitalBeds = col.hospital_information && col.hospital_information.bed_count ? col.hospital_information.bed_count : null;
+    var avgRating = col.reviews_information && col.reviews_information.average_rating ? col.reviews_information.average_rating : null;
+    var totalReviews = col.reviews_information && col.reviews_information.total_reviews ? col.reviews_information.total_reviews : null;
 
     var highlights = [
       col.establishment_year ? { label: 'Established Year', val: String(col.establishment_year) } : null,
+      (col.ownership || col.college_type) ? { label: 'College Type', val: recList.some(function (r) { return /public/i.test(String(r)); }) ? 'Public / Government Institute' : [col.ownership, col.college_type].filter(Boolean).join(' ') } : null,
       col.affiliated_university ? { label: 'University', val: col.affiliated_university } : null,
-      recText ? { label: 'Recognition', val: recText } : null,
+      recText && !/public/i.test(recText) ? { label: 'Recognition', val: recText } : null,
       intakeVal ? { label: 'Annual MBBS Intake', val: intakeVal + ' Seats' } : null,
-      col.mbbs_duration ? { label: 'MBBS Duration', val: col.mbbs_duration } : null,
+      { label: 'MBBS Duration', val: '5.5 Years (4.5 + 1 Yr Internship)' },
       col.admission_exam ? { label: 'Entrance Examination', val: col.admission_exam } : null,
-      (col.ownership || col.college_type) ? { label: 'College Type', val: [col.ownership, col.college_type].filter(Boolean).join(' ') } : null,
-      nirfRank ? { label: 'NIRF Medical Ranking', val: nirfRank + (col.ranking_information.nirf_year ? ' (' + col.ranking_information.nirf_year + ')' : '') } : null
+      campusArea ? { label: 'Campus Area', val: campusArea } : null,
+      hospitalBeds ? { label: 'Hospital Beds', val: hospitalBeds } : null,
+      nirfRank ? { label: 'NIRF Medical Ranking', val: nirfRank + (col.ranking_information.nirf_year ? ' (' + col.ranking_information.nirf_year + ')' : '') } : null,
+      nirfOverall ? { label: 'NIRF Overall Ranking', val: nirfOverall + (col.ranking_information.nirf_overall_year ? ' (' + col.ranking_information.nirf_overall_year + ')' : '') } : null,
+      avgRating ? { label: 'Student Rating', val: avgRating + '/5' + (totalReviews ? ' (' + totalReviews + ' reviews)' : '') } : null
     ].filter(Boolean);
 
     return (
@@ -944,7 +973,12 @@
 
     // 4. Cutoff
     var cutoffSource = (cutoffs && cutoffs.length) ? cutoffs : col.cutoff_information;
-    var cutoffHtml = C().renderCutoffComparison(cutoffSource, profileState.selectedQuota, profileState.selectedCutoffCat);
+    var cutoffHtml = C().renderCutoffComparison(
+      cutoffSource,
+      profileState.selectedQuota,
+      profileState.selectedCutoffCat,
+      profileState.selectedCutoffYear
+    );
     if (cutoffHtml) {
       tabs.push({
         id: 'cutoff',
@@ -955,7 +989,8 @@
           return C().renderCutoffComparison(
             (cutoffs && cutoffs.length) ? cutoffs : col.cutoff_information,
             profileState.selectedQuota,
-            profileState.selectedCutoffCat
+            profileState.selectedCutoffCat,
+            profileState.selectedCutoffYear
           );
         }
       });
@@ -1158,6 +1193,13 @@
           renderActiveTabPanel();
         });
       });
+      var yearSel = panelEl.querySelector('#ciCutoffYearSelect');
+      if (yearSel) {
+        yearSel.addEventListener('change', function (e) {
+          profileState.selectedCutoffYear = e.target.value;
+          renderActiveTabPanel();
+        });
+      }
       var catSel = panelEl.querySelector('#ciCutoffCatSelect');
       if (catSel) {
         catSel.addEventListener('change', function (e) {
@@ -1199,9 +1241,16 @@
     var locationText = [col.city, col.state].filter(Boolean).join(', ') || '--';
     var recList = Array.isArray(col.recognition) ? col.recognition : [];
     var recText = recList.length ? recList.map(function (r) { return typeof r === 'string' ? r : (r.name || r.body || ''); }).filter(Boolean).join(', ') : '--';
-    var intakeVal = col.mbbs_annual_intake || (col.seat_information && col.seat_information.total_seats) || '--';
+    var intakeVal = col.mbbs_annual_intake || (col.seat_information && col.seat_information.total_seats) || null;
     var nirfRank = col.ranking_information && col.ranking_information.nirf_rank ? '#' + col.ranking_information.nirf_rank : '--';
     var nirfYear = col.ranking_information && col.ranking_information.nirf_year ? col.ranking_information.nirf_year : '';
+    var hospitalBeds = col.hospital_information && col.hospital_information.bed_count ? col.hospital_information.bed_count : null;
+    var campusItem = col.infrastructure_information && Array.isArray(col.infrastructure_information.items)
+      ? col.infrastructure_information.items.find(function (it) { return /^campus$/i.test(it.name || ''); })
+      : null;
+    var campusArea = campusItem && campusItem.metric ? campusItem.metric : null;
+    var avgRating = col.reviews_information && col.reviews_information.average_rating ? col.reviews_information.average_rating : null;
+    var totalReviews = col.reviews_information && col.reviews_information.total_reviews ? col.reviews_information.total_reviews : null;
 
     var waMsg = encodeURIComponent('Hi DC NEET Counselling, I need counselling guidance for ' + col.college_name + '.');
     var waUrl = DC_WHATSAPP_BASE + '?text=' + waMsg;
@@ -1221,6 +1270,16 @@
         renderRelatedColleges(related) +
         '</section>'
       : '';
+
+    var metaThirdItem = col.affiliated_university
+      ? '<div class="ci-meta-item"><div class="ci-meta-icon"><i class="fa-solid fa-university"></i></div><div><div class="ci-meta-label">University</div><div class="ci-meta-value">' + C().formatVal(col.affiliated_university) + '</div></div></div>'
+      : (campusArea
+        ? '<div class="ci-meta-item"><div class="ci-meta-icon"><i class="fa-solid fa-map"></i></div><div><div class="ci-meta-label">Campus Area</div><div class="ci-meta-value">' + esc(campusArea) + '</div></div></div>'
+        : '<div class="ci-meta-item"><div class="ci-meta-icon"><i class="fa-solid fa-university"></i></div><div><div class="ci-meta-label">University</div><div class="ci-meta-value">--</div></div></div>');
+
+    var firstQuickStat = intakeVal
+      ? '<div class="ci-quick-stat"><div class="ci-quick-stat-icon"><i class="fa-solid fa-chair"></i></div><div><div class="ci-quick-stat-label">MBBS Annual Intake</div><div class="ci-quick-stat-value">' + esc(intakeVal) + '</div></div></div>'
+      : '<div class="ci-quick-stat"><div class="ci-quick-stat-icon"><i class="fa-solid fa-hospital"></i></div><div><div class="ci-quick-stat-label">Hospital Capacity</div><div class="ci-quick-stat-value" style="font-size:15px;">' + esc(hospitalBeds || '--') + '</div></div></div>';
 
     var html =
       '<div class="ci-container">' +
@@ -1245,13 +1304,14 @@
       '        <div class="ci-profile-badges">' +
       '          <span class="ci-pill ci-pill-govt"><i class="fa-solid fa-landmark"></i> ' + esc(ownershipLabel) + '</span>' +
       (col.short_name ? '<span class="ci-pill ci-pill-purple">' + esc(col.short_name) + '</span>' : '') +
+      (avgRating ? '<span class="ci-pill ci-pill-yellow"><i class="fa-solid fa-star"></i> ' + esc(avgRating) + '/5' + (totalReviews ? ' (' + esc(totalReviews) + ' Reviews)' : '') + '</span>' : '') +
       '        </div>' +
       '        <h1 class="ci-profile-title">' + esc(col.college_name) + (col.city ? ', ' + esc(col.city) : '') + '</h1>' +
       (col.description ? '<p class="ci-hero-overview-snippet">' + esc(col.description) + '</p>' : '') +
       '        <div class="ci-profile-meta-grid">' +
       '          <div class="ci-meta-item"><div class="ci-meta-icon"><i class="fa-solid fa-location-dot"></i></div><div><div class="ci-meta-label">Location</div><div class="ci-meta-value">' + esc(locationText) + '</div></div></div>' +
       '          <div class="ci-meta-item"><div class="ci-meta-icon"><i class="fa-solid fa-calendar-days"></i></div><div><div class="ci-meta-label">Established Year</div><div class="ci-meta-value">' + (col.establishment_year ? esc(col.establishment_year) : '--') + '</div></div></div>' +
-      '          <div class="ci-meta-item"><div class="ci-meta-icon"><i class="fa-solid fa-university"></i></div><div><div class="ci-meta-label">University</div><div class="ci-meta-value">' + C().formatVal(col.affiliated_university) + '</div></div></div>' +
+      metaThirdItem +
       '          <div class="ci-meta-item"><div class="ci-meta-icon"><i class="fa-solid fa-certificate"></i></div><div><div class="ci-meta-label">Recognition</div><div class="ci-meta-value">' + esc(recText) + '</div></div></div>' +
       '        </div>' +
       '        <div class="ci-hero-actions">' +
@@ -1262,9 +1322,9 @@
       '    </div>' +
       '  </div>' +
       '  <div class="ci-quick-stats">' +
-      '    <div class="ci-quick-stat"><div class="ci-quick-stat-icon"><i class="fa-solid fa-chair"></i></div><div><div class="ci-quick-stat-label">MBBS Annual Intake</div><div class="ci-quick-stat-value">' + esc(intakeVal) + '</div></div></div>' +
+      firstQuickStat +
       '    <div class="ci-quick-stat accent"><div class="ci-quick-stat-icon"><i class="fa-solid fa-ranking-star"></i></div><div><div class="ci-quick-stat-label">NIRF Medical ' + (nirfYear ? '(' + esc(nirfYear) + ')' : '') + '</div><div class="ci-quick-stat-value">' + esc(nirfRank) + '</div></div></div>' +
-      '    <div class="ci-quick-stat"><div class="ci-quick-stat-icon"><i class="fa-solid fa-clock"></i></div><div><div class="ci-quick-stat-label">MBBS Duration</div><div class="ci-quick-stat-value" style="font-size:13.5px;">' + C().formatVal(col.mbbs_duration) + '</div></div></div>' +
+      '    <div class="ci-quick-stat"><div class="ci-quick-stat-icon"><i class="fa-solid fa-clock"></i></div><div><div class="ci-quick-stat-label">MBBS Duration</div><div class="ci-quick-stat-value" style="font-size:13.5px;">5.5 Years (4.5 + 1 Yr Internship)</div></div></div>' +
       '    <div class="ci-quick-stat accent"><div class="ci-quick-stat-icon"><i class="fa-solid fa-file-pen"></i></div><div><div class="ci-quick-stat-label">Admission Exam</div><div class="ci-quick-stat-value">' + C().formatVal(col.admission_exam) + '</div></div></div>' +
       '  </div>' +
       '  <div class="ci-sticky-nav-wrap">' +
