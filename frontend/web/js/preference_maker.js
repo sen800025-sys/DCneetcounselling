@@ -911,45 +911,52 @@
     // Inject Master Workspace HTML Structure
     container.innerHTML = `
       <div class="pm-container">
-        <!-- Top App Hero & Profile Banner -->
-        <div class="pm-top-hero">
+        <!-- Top App Dashboard Header -->
+        <div class="pm-top-hero" role="region" aria-label="Student Dashboard Summary">
           <div class="pm-hero-content">
             <div class="pm-hero-left">
               <div class="pm-hero-title-row">
-                <h1 class="pm-hero-title">
-                  <i class="fas fa-graduation-cap" style="color: var(--pm-gold-vibrant);"></i> NEET UG Preference Maker
-                </h1>
-                <span class="pm-hero-badge">Pro Admission Planner</span>
+                <div class="pm-hero-brand">
+                  <span class="pm-hero-icon-wrap" aria-hidden="true">
+                    <i class="fas fa-graduation-cap"></i>
+                  </span>
+                  <h1 class="pm-hero-title">NEET UG Preference Maker</h1>
+                  <span class="pm-hero-badge">Pro Planner</span>
+                </div>
+                <span class="pm-hero-subtitle">MCC All India Quota &amp; State Counselling</span>
               </div>
-              <p class="pm-hero-desc">
-                Plan, organize, and validate your college choices for MCC All India Quota & State Counselling with real-time cutoff guidance and budget health checks.
-              </p>
-              <!-- Candidate Quick Profile Pill -->
+
+              <!-- Candidate Compact Profile Strip -->
               <div class="pm-profile-pill-bar" id="pmProfilePillBar">
-                <div class="pm-profile-pill">
-                  <i class="fas fa-user-circle"></i>
+                <div class="pm-profile-pill pm-profile-pill-name" title="Student Name">
+                  <i class="fas fa-user-circle" aria-hidden="true"></i>
                   <span id="pmCandidateNameDisplay">${escapeHtml(state.userDetails.name || "Candidate")}</span>
                 </div>
                 <div class="pm-profile-pill">
-                  AIR: <strong id="pmCandidateAirDisplay">${state.userDetails.rank ? Number(state.userDetails.rank).toLocaleString("en-IN") : "Not Set"}</strong>
+                  <span class="pm-pill-k">AIR</span>
+                  <strong id="pmCandidateAirDisplay">${state.userDetails.rank ? Number(state.userDetails.rank).toLocaleString("en-IN") : "Not Set"}</strong>
                 </div>
                 <div class="pm-profile-pill">
-                  Score: <strong id="pmCandidateScoreDisplay">${state.userDetails.score || "—"} / 720</strong>
+                  <span class="pm-pill-k">Score</span>
+                  <strong id="pmCandidateScoreDisplay">${state.userDetails.score || "—"} / 720</strong>
                 </div>
                 <div class="pm-profile-pill">
-                  Category: <strong id="pmCandidateCatDisplay">${escapeHtml(state.userDetails.category || "General")}</strong>
+                  <span class="pm-pill-k">Category</span>
+                  <strong id="pmCandidateCatDisplay">${escapeHtml(state.userDetails.category || "General")}</strong>
                 </div>
                 <div class="pm-profile-pill">
-                  State: <strong id="pmCandidateStateDisplay">${escapeHtml(state.userDetails.domicile || "Rajasthan")}</strong>
+                  <span class="pm-pill-k">Domicile</span>
+                  <strong id="pmCandidateStateDisplay">${escapeHtml(state.userDetails.domicile || "Rajasthan")}</strong>
                 </div>
-                <button type="button" class="pm-profile-edit-btn" onclick="window.pmOpenDetailsModal()">
-                  <i class="fas fa-user-edit"></i> Edit Profile
+                <button type="button" class="pm-profile-edit-btn" onclick="window.pmOpenDetailsModal()" aria-label="Edit student profile">
+                  <i class="fas fa-user-edit" aria-hidden="true"></i>
+                  <span>Edit Profile</span>
                 </button>
               </div>
             </div>
 
-            <!-- Hero Live Stats -->
-            <div class="pm-hero-stats">
+            <!-- Compact Live KPI Stats -->
+            <div class="pm-hero-stats" role="group" aria-label="Preference list metrics">
               <div class="pm-hero-stat-card">
                 <div class="pm-hero-stat-val" id="pmHeroTotalChoices">0</div>
                 <div class="pm-hero-stat-lbl">Preferences</div>
@@ -1736,7 +1743,11 @@
     const health = runHealthCheck();
 
     if (totalChoicesEl) totalChoicesEl.textContent = (state.preferences || []).length;
-    if (estBudgetEl) estBudgetEl.textContent = formatFees(budget.avgFirstYear);
+    if (estBudgetEl) {
+      estBudgetEl.textContent = (state.preferences || []).length === 0 || !budget.avgFirstYear
+        ? "₹0"
+        : formatFees(budget.avgFirstYear);
+    }
     if (healthScoreEl) healthScoreEl.textContent = health.score + "%";
 
     const mobileCount = document.getElementById("pmMobilePrefCount");
