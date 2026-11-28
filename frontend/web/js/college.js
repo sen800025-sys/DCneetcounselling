@@ -51,6 +51,8 @@
     college: null,
     cutoffs: [],
     related: [],
+    tabs: [],
+    activeTab: 'overview',
     selectedQuota: 'All India Quota (15%)',
     selectedCutoffCat: 'All',
     selectedGalleryCat: 'All'
@@ -745,6 +747,7 @@
       profileState.college = college;
       profileState.cutoffs = cutoffRes.data || [];
       profileState.related = relatedRes.data || [];
+      profileState.activeTab = 'overview';
       profileState.selectedQuota = 'All India Quota (15%)';
       profileState.selectedCutoffCat = 'All';
       profileState.selectedGalleryCat = 'All';
@@ -824,6 +827,306 @@
     );
   }
 
+  function renderOverviewTab(col) {
+    var locationText = [col.city, col.state].filter(Boolean).join(', ') || '--';
+    var recList = Array.isArray(col.recognition) ? col.recognition : [];
+    var recText = recList.length ? recList.map(function (r) { return typeof r === 'string' ? r : (r.name || r.body || ''); }).filter(Boolean).join(', ') : '--';
+    var intakeVal = col.mbbs_annual_intake || (col.seat_information && col.seat_information.total_seats) || '--';
+    var nirfRank = col.ranking_information && col.ranking_information.nirf_rank ? '#' + col.ranking_information.nirf_rank : '--';
+
+    return (
+      (col.description
+        ? '<div style="margin-bottom:18px;"><p style="margin:0;color:#334155;font-size:15px;line-height:1.78;white-space:pre-line;">' + esc(col.description) + '</p></div>'
+        : C().emptyState('College introduction and history will appear here once updated.', 'fa-circle-info')) +
+      '<div class="ci-overview-highlights">' +
+      '  <div class="ci-subcard"><div class="ci-subcard-title">Established Year</div><div class="ci-subcard-val">' + (col.establishment_year ? esc(col.establishment_year) : '--') + '</div></div>' +
+      '  <div class="ci-subcard"><div class="ci-subcard-title">Affiliated University</div><div class="ci-subcard-val" style="font-size:14.5px;">' + C().formatVal(col.affiliated_university) + '</div></div>' +
+      '  <div class="ci-subcard"><div class="ci-subcard-title">Recognition</div><div class="ci-subcard-val" style="font-size:14px;">' + esc(recText) + '</div></div>' +
+      '  <div class="ci-subcard"><div class="ci-subcard-title">MBBS Intake / NIRF</div><div class="ci-subcard-val">' + esc(intakeVal) + ' Seats • ' + esc(nirfRank) + '</div></div>' +
+      '</div>' +
+      '<div class="ci-info-grid-2" style="margin-bottom:18px;">' +
+      '  <div class="ci-subcard"><div class="ci-subcard-title">Institution Type & Ownership</div><div class="ci-subcard-val" style="font-size:14.5px;">' + esc([col.ownership, col.college_type].filter(Boolean).join(' ') || '--') + '</div></div>' +
+      '  <div class="ci-subcard"><div class="ci-subcard-title">Location & Duration</div><div class="ci-subcard-val" style="font-size:14.5px;">' + esc(locationText) + (col.mbbs_duration ? ' • ' + esc(col.mbbs_duration) : '') + '</div></div>' +
+      '</div>' +
+      (hasData(col.source_information) || col.verification_status
+        ? '<div style="border-top:1px solid #F1F5F9;padding-top:16px;">' +
+          '<h3 class="ci-course-group-title" style="margin-bottom:10px;">Verification & Sources</h3>' +
+          C().renderSourceVerificationLabels(col.source_information, col.verification_status, col.last_verified_at || col.updated_at) +
+          '</div>'
+        : '')
+    );
+  }
+
+  function buildTabDefinitions(col, cutoffs) {
+    var tabs = [];
+
+    // 1. Overview (always first)
+    tabs.push({
+      id: 'overview',
+      nav: 'Overview',
+      title: 'College Overview & Quick Highlights',
+      icon: 'fa-circle-info',
+      render: function () { return renderOverviewTab(col); }
+    });
+
+    // 2. Courses
+    if (hasData(col.courses_information) || hasData(col.specializations)) {
+      tabs.push({
+        id: 'courses',
+        nav: 'Courses',
+        title: 'Courses & Specializations',
+        icon: 'fa-book-medical',
+        render: function () { return C().renderCoursesAndSpecializations(col.courses_information, col.specializations); }
+      });
+    }
+
+    // 3. Fees
+    if (hasData(col.fees_information)) {
+      tabs.push({
+        id: 'fees',
+        nav: 'Fees',
+        title: 'Fee Structure',
+        icon: 'fa-indian-rupee-sign',
+        render: function () { return C().renderFeeTable(col.fees_information); }
+      });
+    }
+
+    // 4. Cutoff
+    if (hasData(cutoffs) || hasData(col.cutoff_information)) {
+      tabs.push({
+        id: 'cutoff',
+        nav: 'Cutoff',
+        title: 'NEET UG Final Cutoff (Final Closing AIR)',
+        icon: 'fa-chart-line',
+        render: function () {
+          return C().renderCutoffComparison(
+            cutoffs.length ? cutoffs : col.cutoff_information,
+            profileState.selectedQuota,
+            profileState.selectedCutoffCat
+          );
+        }
+      });
+    }
+
+    // 5. Seats
+    if (hasData(col.seat_information)) {
+      tabs.push({
+        id: 'seats',
+        nav: 'Seats',
+        title: 'Seat Information',
+        icon: 'fa-chair',
+        render: function () { return C().renderSeatMatrixTable(col.seat_information); }
+      });
+    }
+
+    // 6. Admission
+    if (hasData(col.admission_information) || hasData(col.eligibility)) {
+      tabs.push({
+        id: 'admission',
+        nav: 'Admission',
+        title: 'Admission Process, Eligibility & Documents',
+        icon: 'fa-clipboard-check',
+        render: function () { return C().renderAdmissionProcess(col.admission_information, col.eligibility); }
+      });
+    }
+
+    // 7. Infrastructure
+    if (hasData(col.infrastructure_information) || hasData(col.hostel_information) || hasData(col.campus_facilities)) {
+      tabs.push({
+        id: 'infrastructure',
+        nav: 'Infrastructure',
+        title: 'Campus, Hostels & Infrastructure',
+        icon: 'fa-building',
+        render: function () { return C().renderInfrastructureAndHostel(col.infrastructure_information, col.hostel_information, col.campus_facilities); }
+      });
+    }
+
+    // 8. Hospital
+    if (hasData(col.hospital_information)) {
+      tabs.push({
+        id: 'hospital',
+        nav: 'Hospital',
+        title: 'Associated Hospital & Clinical Exposure',
+        icon: 'fa-hospital',
+        render: function () { return C().renderHospitalCards(col.hospital_information); }
+      });
+    }
+
+    // 9. Placements
+    if (hasData(col.placement_data)) {
+      tabs.push({
+        id: 'placements',
+        nav: 'Placements',
+        title: 'Placement & Career Information',
+        icon: 'fa-briefcase-medical',
+        render: function () { return C().renderPlacementSection(col.placement_data); }
+      });
+    }
+
+    // 10. Reviews
+    if (hasData(col.ranking_information) || hasData(col.reviews_information)) {
+      tabs.push({
+        id: 'reviews',
+        nav: 'Reviews',
+        title: 'Rankings & Student Feedback Ratings',
+        icon: 'fa-star',
+        render: function () {
+          return (
+            (hasData(col.ranking_information) ? '<div style="margin-bottom:18px;">' + C().renderRankingCards(col.ranking_information, col.recognition) + '</div>' : '') +
+            C().renderReviewRatings(col.reviews_information)
+          );
+        }
+      });
+    }
+
+    // 11. Scholarships
+    if (hasData(col.scholarship_information)) {
+      tabs.push({
+        id: 'scholarships',
+        nav: 'Scholarships',
+        title: 'Scholarships & Financial Assistance',
+        icon: 'fa-graduation-cap',
+        render: function () {
+          return (
+            '<div class="ci-info-grid-2">' +
+            C().asArray(col.scholarship_information).map(function (s) {
+              return (
+                '<div class="ci-subcard">' +
+                '  <div class="ci-subcard-title">' + C().formatVal(s.provider || 'Scholarship') + '</div>' +
+                '  <div class="ci-subcard-val" style="margin-bottom:8px;">' + C().formatVal(s.name || s.title) + '</div>' +
+                (s.category ? '<div style="font-size:12.5px;color:#475569;margin-bottom:4px;"><strong>Category:</strong> ' + esc(s.category) + '</div>' : '') +
+                (s.eligibility ? '<div style="font-size:12.5px;color:#475569;margin-bottom:4px;"><strong>Eligibility:</strong> ' + esc(s.eligibility) + '</div>' : '') +
+                (s.benefits || s.amount ? '<div style="font-size:12.5px;color:#581C87;font-weight:600;margin-bottom:4px;"><strong>Benefits:</strong> ' + esc(s.benefits || s.amount) + '</div>' : '') +
+                (s.application_process ? '<div style="font-size:12.5px;color:#475569;"><strong>How to Apply:</strong> ' + esc(s.application_process) + '</div>' : '') +
+                '</div>'
+              );
+            }).join('') +
+            '</div>'
+          );
+        }
+      });
+    }
+
+    // 12. Faculty
+    if (hasData(col.faculty_information)) {
+      tabs.push({
+        id: 'faculty',
+        nav: 'Faculty',
+        title: 'Faculty & Departments',
+        icon: 'fa-chalkboard-user',
+        render: function () { return C().renderFacultyAndDepartments(col.faculty_information); }
+      });
+    }
+
+    // 13. Gallery (always available, lazy images)
+    tabs.push({
+      id: 'gallery',
+      nav: 'Gallery',
+      title: 'College Gallery',
+      icon: 'fa-images',
+      render: function () { return C().renderGallerySection(col.gallery_information, profileState.selectedGalleryCat); }
+    });
+
+    // 14. Pros & Cons
+    if (hasData(col.pros_cons)) {
+      tabs.push({
+        id: 'pros-cons',
+        nav: 'Pros & Cons',
+        title: 'Advantages & Considerations',
+        icon: 'fa-scale-balanced',
+        render: function () { return C().renderProsCons(col.pros_cons); }
+      });
+    }
+
+    // 15. FAQs
+    if (hasData(col.faq_information)) {
+      tabs.push({
+        id: 'faqs',
+        nav: 'FAQs',
+        title: 'Frequently Asked Questions',
+        icon: 'fa-circle-question',
+        render: function () { return C().renderFaqAccordion(col.faq_information); }
+      });
+    }
+
+    // 16. Contact
+    if (hasData(col.contact_information) || col.contact_number || col.email || col.address) {
+      tabs.push({
+        id: 'contact',
+        nav: 'Contact',
+        title: 'Contact Information & Counselling Enquiry',
+        icon: 'fa-phone',
+        render: function () { return renderContactSection(col); }
+      });
+    }
+
+    return tabs;
+  }
+
+  function renderActiveTabPanel() {
+    var panelEl = document.getElementById('ciTabPanel');
+    var col = profileState.college;
+    if (!panelEl || !col) return;
+
+    var tabDef = profileState.tabs.find(function (t) { return t.id === profileState.activeTab; }) || profileState.tabs[0];
+    if (!tabDef) return;
+
+    panelEl.setAttribute('aria-labelledby', 'ci-tab-btn-' + tabDef.id);
+    panelEl.innerHTML =
+      '<div class="ci-tab-panel-fade">' +
+      '  <div class="ci-section-head">' +
+      '    <h2 class="ci-section-title"><span class="ci-section-icon"><i class="fa-solid ' + esc(tabDef.icon) + '"></i></span>' + esc(tabDef.title) + '</h2>' +
+      '  </div>' +
+      '  <div class="ci-section-body">' + tabDef.render() + '</div>' +
+      '</div>';
+
+    bindTabPanelControls(col, tabDef.id);
+  }
+
+  function bindTabPanelControls(col, tabId) {
+    var panelEl = document.getElementById('ciTabPanel');
+    if (!panelEl) return;
+
+    if (tabId === 'cutoff') {
+      panelEl.querySelectorAll('.ci-quota-tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          profileState.selectedQuota = btn.getAttribute('data-quota');
+          renderActiveTabPanel();
+        });
+      });
+      var catSel = panelEl.querySelector('#ciCutoffCatSelect');
+      if (catSel) {
+        catSel.addEventListener('change', function (e) {
+          profileState.selectedCutoffCat = e.target.value;
+          renderActiveTabPanel();
+        });
+      }
+    }
+
+    if (tabId === 'gallery') {
+      panelEl.querySelectorAll('.ci-gallery-tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          profileState.selectedGalleryCat = btn.getAttribute('data-gallery-cat');
+          renderActiveTabPanel();
+        });
+      });
+      panelEl.querySelectorAll('.ci-gallery-item[data-lightbox-src]').forEach(function (item) {
+        item.addEventListener('click', function () {
+          window.openGalleryLightbox(item.getAttribute('data-lightbox-src'));
+        });
+      });
+    }
+
+    if (tabId === 'faqs') {
+      panelEl.querySelectorAll('.ci-faq-q').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var item = btn.closest('.ci-faq-item');
+          if (item) item.classList.toggle('open');
+        });
+      });
+    }
+  }
+
   function renderCollegeProfilePage(col, cutoffs, related) {
     var container = document.getElementById('college-content');
     if (!container) return;
@@ -839,135 +1142,21 @@
     var waMsg = encodeURIComponent('Hi DC NEET Counselling, I need counselling guidance for ' + col.college_name + '.');
     var waUrl = DC_WHATSAPP_BASE + '?text=' + waMsg;
 
-    // Build sections dynamically — hide unavailable sections automatically (Part 22 reusability)
-    var sectionDefs = [];
-    if (hasData(col.description)) {
-      sectionDefs.push({
-        id: 'sec-overview', nav: 'Overview', title: 'College Overview', icon: 'fa-circle-info',
-        html: '<p style="margin:0;color:#334155;font-size:15px;line-height:1.78;white-space:pre-line;">' + esc(col.description) + '</p>'
-      });
-    }
-    if (hasData(col.courses_information) || hasData(col.specializations)) {
-      sectionDefs.push({
-        id: 'sec-courses', nav: 'Courses', title: 'Courses & Specializations', icon: 'fa-book-medical',
-        html: C().renderCoursesAndSpecializations(col.courses_information, col.specializations)
-      });
-    }
-    if (hasData(col.fees_information)) {
-      sectionDefs.push({
-        id: 'sec-fees', nav: 'Fees', title: 'Fee Structure', icon: 'fa-indian-rupee-sign',
-        html: C().renderFeeTable(col.fees_information)
-      });
-    }
-    if (hasData(cutoffs) || hasData(col.cutoff_information)) {
-      sectionDefs.push({
-        id: 'sec-cutoff', nav: 'Cutoff', title: 'NEET UG Final Cutoff (Final Closing AIR)', icon: 'fa-chart-line',
-        html: C().renderCutoffComparison(cutoffs.length ? cutoffs : col.cutoff_information, profileState.selectedQuota, profileState.selectedCutoffCat)
-      });
-    }
-    if (hasData(col.seat_information)) {
-      sectionDefs.push({
-        id: 'sec-seats', nav: 'Seats', title: 'Seat Information', icon: 'fa-chair',
-        html: C().renderSeatMatrixTable(col.seat_information)
-      });
-    }
-    if (hasData(col.admission_information) || hasData(col.eligibility)) {
-      sectionDefs.push({
-        id: 'sec-admission', nav: 'Admission', title: 'Admission Process & Eligibility', icon: 'fa-clipboard-check',
-        html: C().renderAdmissionProcess(col.admission_information, col.eligibility)
-      });
-    }
-    if (hasData(col.infrastructure_information) || hasData(col.hostel_information) || hasData(col.campus_facilities)) {
-      sectionDefs.push({
-        id: 'sec-infrastructure', nav: 'Infrastructure', title: 'Campus, Hostels & Infrastructure', icon: 'fa-building',
-        html: C().renderInfrastructureAndHostel(col.infrastructure_information, col.hostel_information, col.campus_facilities)
-      });
-    }
-    if (hasData(col.hospital_information)) {
-      sectionDefs.push({
-        id: 'sec-hospital', nav: 'Hospital', title: 'Associated Hospital & Clinical Exposure', icon: 'fa-hospital',
-        html: C().renderHospitalCards(col.hospital_information)
-      });
-    }
-    if (hasData(col.placement_data)) {
-      sectionDefs.push({
-        id: 'sec-placements', nav: 'Placements', title: 'Placement & Career Information', icon: 'fa-briefcase-medical',
-        html: C().renderPlacementSection(col.placement_data)
-      });
-    }
-    if (hasData(col.ranking_information) || hasData(col.reviews_information)) {
-      sectionDefs.push({
-        id: 'sec-reviews', nav: 'Reviews', title: 'Rankings & Student Feedback Ratings', icon: 'fa-star',
-        html:
-          (hasData(col.ranking_information) ? '<div style="margin-bottom:18px;">' + C().renderRankingCards(col.ranking_information, col.recognition) + '</div>' : '') +
-          C().renderReviewRatings(col.reviews_information)
-      });
-    }
-    if (hasData(col.scholarship_information)) {
-      sectionDefs.push({
-        id: 'sec-scholarships', nav: 'Scholarships', title: 'Scholarships', icon: 'fa-graduation-cap',
-        html:
-          '<div class="ci-info-grid-2">' +
-          C().asArray(col.scholarship_information).map(function (s) {
-            return (
-              '<div class="ci-subcard">' +
-              '  <div class="ci-subcard-title">' + C().formatVal(s.provider || 'Scholarship') + '</div>' +
-              '  <div class="ci-subcard-val" style="margin-bottom:8px;">' + C().formatVal(s.name || s.title) + '</div>' +
-              (s.category ? '<div style="font-size:12.5px;color:#475569;margin-bottom:4px;"><strong>Category:</strong> ' + esc(s.category) + '</div>' : '') +
-              (s.eligibility ? '<div style="font-size:12.5px;color:#475569;margin-bottom:4px;"><strong>Eligibility:</strong> ' + esc(s.eligibility) + '</div>' : '') +
-              (s.benefits || s.amount ? '<div style="font-size:12.5px;color:#581C87;font-weight:600;margin-bottom:4px;"><strong>Benefits:</strong> ' + esc(s.benefits || s.amount) + '</div>' : '') +
-              (s.application_process ? '<div style="font-size:12.5px;color:#475569;"><strong>How to Apply:</strong> ' + esc(s.application_process) + '</div>' : '') +
-              '</div>'
-            );
-          }).join('') +
-          '</div>'
-      });
-    }
-    if (hasData(col.faculty_information)) {
-      sectionDefs.push({
-        id: 'sec-faculty', nav: 'Faculty', title: 'Faculty & Departments', icon: 'fa-chalkboard-user',
-        html: C().renderFacultyAndDepartments(col.faculty_information)
-      });
-    }
-    // Always include Gallery section (with empty state ready for admin upload) & Pros/Cons if present
-    sectionDefs.push({
-      id: 'sec-gallery', nav: 'Gallery', title: 'College Gallery', icon: 'fa-images',
-      html: C().renderGallerySection(col.gallery_information, profileState.selectedGalleryCat)
-    });
-    if (hasData(col.pros_cons)) {
-      sectionDefs.push({
-        id: 'sec-pros-cons', nav: 'Pros & Cons', title: 'Advantages & Considerations', icon: 'fa-scale-balanced',
-        html: C().renderProsCons(col.pros_cons)
-      });
-    }
-    if (hasData(col.faq_information)) {
-      sectionDefs.push({
-        id: 'sec-faqs', nav: 'FAQs', title: 'Frequently Asked Questions', icon: 'fa-circle-question',
-        html: C().renderFaqAccordion(col.faq_information)
-      });
-    }
-    if (hasData(col.contact_information) || col.contact_number || col.email || col.address) {
-      sectionDefs.push({
-        id: 'sec-contact', nav: 'Contact', title: 'Contact Information', icon: 'fa-phone',
-        html: renderContactSection(col)
-      });
-    }
-    if (hasData(col.source_information) || col.verification_status) {
-      sectionDefs.push({
-        id: 'sec-sources', nav: 'Verification', title: 'Sources & Verification Status', icon: 'fa-shield-check',
-        html: C().renderSourceVerificationLabels(col.source_information, col.verification_status, col.last_verified_at || col.updated_at)
-      });
-    }
-    if (related && related.length) {
-      sectionDefs.push({
-        id: 'sec-related', nav: 'Related', title: 'Related Colleges', icon: 'fa-building-columns',
-        html: renderRelatedColleges(related)
-      });
+    profileState.tabs = buildTabDefinitions(col, cutoffs);
+    if (!profileState.tabs.some(function (t) { return t.id === profileState.activeTab; })) {
+      profileState.activeTab = profileState.tabs[0] ? profileState.tabs[0].id : 'overview';
     }
 
     var ownershipLabel = (col.ownership && col.college_type)
       ? col.ownership + ' ' + col.college_type + ' College'
       : (col.ownership || col.college_type || 'Medical College');
+
+    var relatedHtml = (related && related.length)
+      ? '<section class="ci-section-card" style="margin-top:20px;">' +
+        '  <div class="ci-section-head"><h2 class="ci-section-title"><span class="ci-section-icon"><i class="fa-solid fa-building-columns"></i></span>Related Colleges</h2></div>' +
+        renderRelatedColleges(related) +
+        '</section>'
+      : '';
 
     var html =
       '<div class="ci-container">' +
@@ -1016,20 +1205,23 @@
       '    <div class="ci-quick-stat accent"><div class="ci-quick-stat-icon"><i class="fa-solid fa-file-pen"></i></div><div><div class="ci-quick-stat-label">Admission Exam</div><div class="ci-quick-stat-value">' + C().formatVal(col.admission_exam) + '</div></div></div>' +
       '  </div>' +
       '  <div class="ci-sticky-nav-wrap">' +
-      '    <nav class="ci-sticky-nav" aria-label="College Profile Sections">' +
-      sectionDefs.map(function (s, idx) {
-        return '<button type="button" class="ci-nav-tab' + (idx === 0 ? ' active' : '') + '" data-target="' + esc(s.id) + '">' + esc(s.nav) + '</button>';
+      '    <nav class="ci-sticky-nav" role="tablist" aria-label="College Profile Sections">' +
+      profileState.tabs.map(function (t) {
+        var isActive = t.id === profileState.activeTab;
+        return (
+          '<button type="button" id="ci-tab-btn-' + esc(t.id) + '" role="tab" aria-selected="' + (isActive ? 'true' : 'false') + '" aria-controls="ciTabPanel" class="ci-nav-tab' + (isActive ? ' active' : '') + '" data-tab="' + esc(t.id) + '">' +
+          esc(t.nav) +
+          '</button>'
+        );
       }).join('') +
       '    </nav>' +
       '  </div>' +
-      '  <div class="ci-sections-stack">' +
-      sectionDefs.map(function (s) {
-        return renderProfileSectionCard(s.id, s.title, s.icon, s.html, true);
-      }).join('') +
-      '  </div>' +
+      '  <div id="ciTabPanel" class="ci-tab-panel" role="tabpanel" tabindex="0"></div>' +
+      relatedHtml +
       '</div>';
 
     container.innerHTML = html;
+    renderActiveTabPanel();
     bindProfileInteractions(col);
   }
 
@@ -1037,25 +1229,30 @@
     var container = document.getElementById('college-content');
     if (!container) return;
 
-    // Sticky nav smooth scroll
+    var navList = container.querySelector('.ci-sticky-nav');
     var navTabs = container.querySelectorAll('.ci-nav-tab');
+
+    // True Tab Switching: updates ONLY #ciTabPanel without scrolling vertically or changing URL
     navTabs.forEach(function (tab) {
       tab.addEventListener('click', function () {
-        navTabs.forEach(function (t) { t.classList.remove('active'); });
-        tab.classList.add('active');
-        var sec = document.getElementById(tab.getAttribute('data-target'));
-        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      });
-    });
+        var nextTab = tab.getAttribute('data-tab');
+        if (!nextTab || nextTab === profileState.activeTab) return;
 
-    // Expand / Collapse sections
-    container.querySelectorAll('.ci-collapse-btn').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var card = btn.closest('.ci-section-card');
-        if (!card) return;
-        var collapsed = card.classList.toggle('collapsed');
-        btn.textContent = collapsed ? 'Expand' : 'Collapse';
-        btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        profileState.activeTab = nextTab;
+
+        navTabs.forEach(function (t) {
+          var active = t === tab;
+          t.classList.toggle('active', active);
+          t.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+
+        // Keep active tab horizontally centered inside .ci-sticky-nav WITHOUT altering vertical page scroll
+        if (navList && typeof navList.scrollTo === 'function') {
+          var targetLeft = tab.offsetLeft - (navList.clientWidth - tab.offsetWidth) / 2;
+          navList.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+        }
+
+        renderActiveTabPanel();
       });
     });
 
@@ -1080,65 +1277,8 @@
       });
     }
 
-    // Bind Cutoff Quota & Category events
-    function bindCutoffControls() {
-      var cutoffSection = container.querySelector('#sec-cutoff .ci-section-body');
-      if (!cutoffSection) return;
-      cutoffSection.querySelectorAll('.ci-quota-tab').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          profileState.selectedQuota = btn.getAttribute('data-quota');
-          cutoffSection.innerHTML = C().renderCutoffComparison(
-            profileState.cutoffs.length ? profileState.cutoffs : col.cutoff_information,
-            profileState.selectedQuota,
-            profileState.selectedCutoffCat
-          );
-          bindCutoffControls();
-        });
-      });
-      var catSel = cutoffSection.querySelector('#ciCutoffCatSelect');
-      if (catSel) {
-        catSel.addEventListener('change', function (e) {
-          profileState.selectedCutoffCat = e.target.value;
-          cutoffSection.innerHTML = C().renderCutoffComparison(
-            profileState.cutoffs.length ? profileState.cutoffs : col.cutoff_information,
-            profileState.selectedQuota,
-            profileState.selectedCutoffCat
-          );
-          bindCutoffControls();
-        });
-      }
-    }
-    bindCutoffControls();
-
-    // Gallery category tabs & lightbox
-    function bindGalleryControls() {
-      var galSection = container.querySelector('#sec-gallery .ci-section-body');
-      if (!galSection) return;
-      galSection.querySelectorAll('.ci-gallery-tab').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          profileState.selectedGalleryCat = btn.getAttribute('data-gallery-cat');
-          galSection.innerHTML = C().renderGallerySection(col.gallery_information, profileState.selectedGalleryCat);
-          bindGalleryControls();
-        });
-      });
-      galSection.querySelectorAll('.ci-gallery-item[data-lightbox-src]').forEach(function (item) {
-        item.addEventListener('click', function () {
-          window.openGalleryLightbox(item.getAttribute('data-lightbox-src'));
-        });
-      });
-    }
-    bindGalleryControls();
-
-    // FAQ accordion toggles
-    container.querySelectorAll('.ci-faq-q').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        var item = btn.closest('.ci-faq-item');
-        if (item) item.classList.toggle('open');
-      });
-    });
-
     // Related college card clicks
-    container.querySelectorAll('#sec-related .ci-view-details-btn').forEach(function (btn) {
+    container.querySelectorAll('.ci-view-details-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var slug = btn.getAttribute('data-slug');
         if (slug) window.navigate('college/' + slug);

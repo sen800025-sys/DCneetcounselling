@@ -814,25 +814,32 @@ body.route-college-detail .blobs-bg {
 }
 
 /* Sticky Horizontal Profile Navigation */
+#section-college-detail {
+  overflow-x: clip;
+}
+
 .ci-sticky-nav-wrap {
   position: sticky;
   top: 80px;
   z-index: 40;
-  background: rgba(255, 255, 255, 0.96) !important;
+  background: rgba(255, 255, 255, 0.98) !important;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid var(--ci-border);
   border-radius: var(--ci-radius-lg);
   padding: 8px 10px;
-  margin-bottom: 24px;
+  margin-bottom: 18px;
   box-shadow: var(--ci-shadow-md);
 }
 
 .ci-sticky-nav {
   display: flex;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
   overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
   scrollbar-width: thin;
   padding-bottom: 2px;
 }
@@ -849,26 +856,74 @@ body.route-college-detail .blobs-bg {
 .ci-nav-tab {
   white-space: nowrap;
   flex-shrink: 0;
-  border: none;
-  background: transparent;
+  border: 1px solid transparent;
+  background: var(--ci-bg-body) !important;
   color: var(--ci-text-secondary) !important;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
-  padding: 8px 13px;
+  padding: 8px 14px;
   border-radius: 999px;
   cursor: pointer;
   font-family: inherit;
-  transition: all 0.16s ease;
+  transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
 }
 
 .ci-nav-tab:hover {
   background: var(--ci-bg-purple-soft) !important;
   color: var(--ci-purple-primary) !important;
+  border-color: var(--ci-purple-border);
 }
 
 .ci-nav-tab.active {
   background: var(--ci-purple-primary) !important;
   color: #FFFFFF !important;
+  border-color: var(--ci-purple-primary);
+  box-shadow: 0 2px 8px rgba(88, 28, 135, 0.22);
+}
+
+/* Single Common Tab Content Container */
+.ci-tab-panel {
+  background: #FFFFFF !important;
+  border: 1px solid var(--ci-border);
+  border-radius: var(--ci-radius-lg);
+  padding: 26px 28px;
+  box-shadow: var(--ci-shadow-sm);
+  min-height: 360px;
+  width: 100%;
+  overflow: visible;
+}
+
+.ci-tab-panel-fade {
+  animation: ciTabFade 0.18s ease-out;
+}
+
+@keyframes ciTabFade {
+  from { opacity: 0.35; }
+  to { opacity: 1; }
+}
+
+.ci-overview-highlights {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 900px) {
+  .ci-overview-highlights {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 768px) {
+  .ci-tab-panel {
+    padding: 18px 16px;
+    min-height: 280px;
+  }
+  .ci-overview-highlights {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Profile Sections */
