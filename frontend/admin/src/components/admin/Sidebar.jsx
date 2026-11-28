@@ -7,7 +7,8 @@ import {
   LogOut,
   GraduationCap,
   Bell,
-  Newspaper
+  Newspaper,
+  Building2
 } from 'lucide-react';
 import { supabase } from '../../supabaseClient';
 
@@ -27,6 +28,7 @@ export default function Sidebar() {
     { path: '/admin/coupons',   label: 'Coupons',   icon: Tag },
     { path: '/admin/news',      label: 'News Updates', icon: Bell },
     { path: '/admin/blogs',     label: 'Blog Posts',   icon: Newspaper },
+    { path: '/admin/colleges',  label: 'Colleges',     icon: Building2 },
   ];
 
   return (

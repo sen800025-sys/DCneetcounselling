@@ -13,6 +13,7 @@ $base_url = 'https://dcneetcounselling.com';
 // Core Application Pages
 $core_pages = [
     '/' => '1.0',
+    '/colleges' => '0.9',
     '/#blog' => '0.8',
     '/#news' => '0.8',
     '/#contact' => '0.5'
@@ -52,6 +53,36 @@ if ($response) {
                 }
                 echo "    <changefreq>weekly</changefreq>\n";
                 echo "    <priority>0.7</priority>\n";
+                echo "  </url>\n";
+            }
+        }
+    }
+}
+
+// Fetch published colleges from Supabase REST API
+$ch_col = curl_init("{$supabase_url}/rest/v1/college_information?select=slug,updated_at,created_at&publication_status=eq.published");
+curl_setopt($ch_col, CURLOPT_RETURNTRANSFER, true);
+curl_setopt($ch_col, CURLOPT_HTTPHEADER, [
+    "apikey: {$supabase_key}",
+    "Authorization: Bearer {$supabase_key}"
+]);
+$col_response = curl_exec($ch_col);
+curl_close($ch_col);
+
+if ($col_response) {
+    $colleges = json_decode($col_response, true);
+    if (is_array($colleges)) {
+        foreach ($colleges as $col) {
+            if (!empty($col['slug'])) {
+                $c_date = !empty($col['updated_at']) ? $col['updated_at'] : $col['created_at'];
+                $c_lastmod = substr($c_date, 0, 10);
+                echo "  <url>\n";
+                echo "    <loc>{$base_url}/colleges/" . htmlspecialchars($col['slug']) . "</loc>\n";
+                if ($c_lastmod) {
+                    echo "    <lastmod>{$c_lastmod}</lastmod>\n";
+                }
+                echo "    <changefreq>weekly</changefreq>\n";
+                echo "    <priority>0.8</priority>\n";
                 echo "  </url>\n";
             }
         }

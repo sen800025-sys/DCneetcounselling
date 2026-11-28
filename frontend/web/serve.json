@@ -1,0 +1,6 @@
+{
+  "rewrites": [
+    { "source": "/colleges", "destination": "/index.html" },
+    { "source": "/colleges/**", "destination": "/index.html" }
+  ]
+}

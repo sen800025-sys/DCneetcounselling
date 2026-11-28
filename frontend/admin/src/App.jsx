@@ -6,6 +6,7 @@ import Coupons from './pages/admin/Coupons';
 import Orders from './pages/admin/Orders';
 import NewsUpdates from './pages/admin/NewsUpdates';
 import BlogPosts from './pages/admin/BlogPosts';
+import Colleges from './pages/admin/Colleges';
 import PreferenceMakerUsers from './pages/admin/PreferenceMakerUsers';
 import ReferEarn from './pages/profile/ReferEarn';
 
@@ -21,6 +22,7 @@ function App() {
         <Route path="/admin/orders" element={<Orders />} />
         <Route path="/admin/news" element={<NewsUpdates />} />
         <Route path="/admin/blogs" element={<BlogPosts />} />
+        <Route path="/admin/colleges" element={<Colleges />} />
         
         {/* User Profile Routes */}
         <Route path="/profile/refer-earn" element={<ReferEarn />} />

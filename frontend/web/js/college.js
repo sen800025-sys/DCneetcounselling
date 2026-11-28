@@ -1,550 +1,1305 @@
-// College Info Page Components and Logic
+/**
+ * College Information Directory & Profile Controller
+ * Connects to Supabase `public.college_information` and `public.college_cutoffs`.
+ * Reusable for Government, Private, Deemed, Dental, AYUSH, and Veterinary colleges.
+ */
 
-window.collegeDataCache = window.collegeDataCache || {};
+(function () {
+  'use strict';
 
-window.openGalleryLightbox = function(src) {
-  let lightbox = document.getElementById('college-gallery-lightbox');
-  if (!lightbox) {
-    lightbox = document.createElement('div');
-    lightbox.id = 'college-gallery-lightbox';
-    lightbox.style.cssText = 'display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.9); z-index: 999999; justify-content: center; align-items: center; cursor: zoom-out;';
-    lightbox.onclick = window.closeGalleryLightbox;
-    
-    const closeBtn = document.createElement('div');
-    closeBtn.style.cssText = 'position: absolute; top: 20px; right: 30px; color: white; font-size: 40px; font-weight: bold; cursor: pointer; z-index: 1000000;';
-    closeBtn.innerHTML = '&times;';
-    lightbox.appendChild(closeBtn);
-    
-    const img = document.createElement('img');
-    img.id = 'college-gallery-lightbox-img';
-    img.style.cssText = 'max-width: 90%; max-height: 90vh; object-fit: contain; border-radius: 8px; box-shadow: 0 25px 50px -12px rgba(0,0,0,0.5); z-index: 1000000; position: relative;';
-    img.onclick = function(e) { e.stopPropagation(); };
-    lightbox.appendChild(img);
-    
-    document.body.appendChild(lightbox);
+  var PAGE_SIZE = 12;
+  var SITE_ORIGIN = 'https://dcneetcounselling.com';
+  var DC_WHATSAPP_BASE = 'https://wa.me/919694673555';
+
+  var INDIAN_STATES = [
+    'Andaman & Nicobar Islands', 'Andhra Pradesh', 'Arunachal Pradesh', 'Assam', 'Bihar',
+    'Chandigarh', 'Chhattisgarh', 'Dadra & Nagar Haveli', 'Delhi', 'Goa', 'Gujarat',
+    'Haryana', 'Himachal Pradesh', 'Jammu & Kashmir', 'Jharkhand', 'Karnataka', 'Kerala',
+    'Ladakh', 'Madhya Pradesh', 'Maharashtra', 'Manipur', 'Meghalaya', 'Mizoram',
+    'Nagaland', 'Odisha', 'Puducherry', 'Punjab', 'Rajasthan', 'Sikkim', 'Tamil Nadu',
+    'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'
+  ];
+
+  var COLLEGE_TYPES = ['Medical', 'Dental', 'AYUSH', 'Veterinary'];
+  var COURSE_OPTIONS = ['MBBS', 'BDS', 'BAMS', 'BHMS', 'BUMS', 'BVSc', 'MD/MS', 'MDS'];
+  var OWNERSHIP_OPTIONS = ['Government', 'Private', 'Deemed', 'Central / AIIMS', 'Trust'];
+
+  var PLACEHOLDER_SVG =
+    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='800' height='450' viewBox='0 0 800 450'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FAF5FF'/%3E%3Cstop offset='100%25' stop-color='%23FEF3C7'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='800' height='450' fill='url(%23g)'/%3E%3Ccircle cx='400' cy='195' r='44' fill='%23E9D5FF'/%3E%3Cpath d='M380 210h40v-24l-20-12-20 12v24zm8-16h8v10h-8v-10zm16 0h8v10h-8v-10z' fill='%23581C87'/%3E%3Ctext x='50%25' y='282' dominant-baseline='middle' text-anchor='middle' font-family='Poppins,sans-serif' font-size='18' font-weight='600' fill='%23581C87'%3ECollege Image Pending%3C/text%3E%3C/svg%3E";
+
+  var dirState = {
+    initialized: false,
+    colleges: [],
+    totalCount: 0,
+    page: 1,
+    viewMode: 'grid',
+    sortBy: 'name_asc',
+    search: '',
+    stateFilter: '',
+    typeFilter: '',
+    courseFilter: '',
+    ownershipFilter: '',
+    loading: false,
+    error: null,
+    isAdmin: false,
+    adminChecked: false,
+    adminUserId: null,
+    searchDebounce: null
+  };
+
+  var profileState = {
+    college: null,
+    cutoffs: [],
+    related: [],
+    selectedQuota: 'All India Quota (15%)',
+    selectedCutoffCat: 'All',
+    selectedGalleryCat: 'All'
+  };
+
+  window.collegeDataCache = window.collegeDataCache || {};
+
+  function C() {
+    return window.CollegeComponents;
   }
-  
-  const img = document.getElementById('college-gallery-lightbox-img');
-  img.src = src;
-  lightbox.style.display = 'flex';
-  document.body.style.overflow = 'hidden';
-};
 
-window.closeGalleryLightbox = function() {
-  const lightbox = document.getElementById('college-gallery-lightbox');
-  if (lightbox) {
-    lightbox.style.display = 'none';
-    document.body.style.overflow = '';
-  }
-};
-
-// SVG placeholder – lightweight, always works, never breaks the UI
-var COLLEGE_PLACEHOLDER_IMG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='400' viewBox='0 0 1200 400'%3E%3Crect width='1200' height='400' fill='%23e2e8f0'/%3E%3Ctext x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' font-family='Poppins,sans-serif' font-size='28' fill='%2394a3b8'%3ENo Image Available%3C/text%3E%3C/svg%3E";
-
-async function loadCollegeData(slug) {
-  if (window.collegeDataCache[slug]) {
-    const data = window.collegeDataCache[slug];
-    renderCollegePage(data.college, data.fees, data.facilities, data.hospitalInfo, data.cutoffs, data.gallery, data.prosCons);
-    return;
+  function esc(val) {
+    return C() ? C().esc(val) : String(val || '');
   }
 
-  try {
-    const { data: college, error } = await window.supabaseClient
-      .from('colleges')
-      .select('*')
-      .eq('slug', slug)
-      .single();
+  function safeUrl(url) {
+    return C() ? C().safeUrl(url) : '';
+  }
 
-    if (error || !college) {
-      document.getElementById('college-content').innerHTML = '<p style="text-align:center; padding: 50px;">College not found.</p>';
+  function hasData(val) {
+    if (val === null || val === undefined || val === '') return false;
+    if (Array.isArray(val)) return val.length > 0;
+    if (typeof val === 'object') return Object.keys(val).length > 0;
+    return true;
+  }
+
+  // ─── SEO & Metadata Management ───────────────────────────────────────────────
+  function updateSeoMetadata(col) {
+    if (!col || !document || !document.head) return;
+
+    var defaultTitle =
+      col.college_name + (col.city ? ' ' + col.city : '') + ' – Fees, NEET Cutoff, Seats & Admission';
+    var title = col.seo_title || defaultTitle;
+    var description =
+      col.meta_description ||
+      ('Explore ' + col.college_name + (col.city ? ' ' + col.city : '') +
+        ' including fees, NEET UG final closing ranks, seat information, courses, admission, hostel, infrastructure and hospital details.');
+    var canonicalUrl = SITE_ORIGIN + '/colleges/' + col.slug;
+
+    document.title = title;
+
+    function setMeta(selector, attr, key, content) {
+      var el = document.head.querySelector(selector);
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    }
+
+    setMeta('meta[name="description"]', 'name', 'description', description);
+    setMeta('meta[property="og:title"]', 'property', 'og:title', title);
+    setMeta('meta[property="og:description"]', 'property', 'og:description', description);
+    setMeta('meta[property="og:type"]', 'property', 'og:type', 'website');
+    setMeta('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
+    if (safeUrl(col.college_image)) {
+      setMeta('meta[property="og:image"]', 'property', 'og:image', safeUrl(col.college_image));
+    }
+
+    var canonical = document.head.querySelector('link[rel="canonical"]');
+    if (!canonical) {
+      canonical = document.createElement('link');
+      canonical.setAttribute('rel', 'canonical');
+      document.head.appendChild(canonical);
+    }
+    canonical.setAttribute('href', canonicalUrl);
+
+    // Structured data JSON-LD (CollegeOrUniversity + BreadcrumbList)
+    var ldEl = document.getElementById('ci-structured-data');
+    if (!ldEl) {
+      ldEl = document.createElement('script');
+      ldEl.id = 'ci-structured-data';
+      ldEl.type = 'application/ld+json';
+      document.head.appendChild(ldEl);
+    }
+    var jsonLd = {
+      '@context': 'https://schema.org',
+      '@graph': [
+        {
+          '@type': 'CollegeOrUniversity',
+          name: col.college_name,
+          alternateName: col.short_name || undefined,
+          url: canonicalUrl,
+          foundingDate: col.establishment_year ? String(col.establishment_year) : undefined,
+          address: {
+            '@type': 'PostalAddress',
+            streetAddress: col.address || undefined,
+            addressLocality: col.city || undefined,
+            addressRegion: col.state || undefined,
+            addressCountry: col.country || 'India'
+          },
+          telephone: col.contact_number || undefined,
+          email: col.email || undefined
+        },
+        {
+          '@type': 'BreadcrumbList',
+          itemListElement: [
+            { '@type': 'ListItem', position: 1, name: 'Home', item: SITE_ORIGIN + '/' },
+            { '@type': 'ListItem', position: 2, name: 'College Information', item: SITE_ORIGIN + '/colleges' },
+            { '@type': 'ListItem', position: 3, name: col.college_name, item: canonicalUrl }
+          ]
+        }
+      ]
+    };
+    ldEl.textContent = JSON.stringify(jsonLd);
+  }
+
+  // ─── Admin Role Verification ─────────────────────────────────────────────────
+  async function checkAdminStatus(force) {
+    if (!window.supabaseClient) return false;
+    try {
+      if (window.authReadyPromise) {
+        await window.authReadyPromise;
+      }
+      var sessionRes = await window.supabaseClient.auth.getSession();
+      var user = sessionRes && sessionRes.data && sessionRes.data.session ? sessionRes.data.session.user : null;
+
+      if (!user) {
+        dirState.isAdmin = false;
+        dirState.adminChecked = true;
+        dirState.adminUserId = null;
+        return false;
+      }
+
+      if (!force && dirState.adminChecked && dirState.adminUserId === user.id) {
+        return dirState.isAdmin;
+      }
+
+      var { data, error } = await window.supabaseClient
+        .from('users')
+        .select('role')
+        .eq('id', user.id)
+        .maybeSingle();
+
+      dirState.isAdmin = !error && data && data.role === 'admin';
+      dirState.adminChecked = true;
+      dirState.adminUserId = user.id;
+      return dirState.isAdmin;
+    } catch (err) {
+      console.warn('[CollegeInfo] Admin check failed:', err);
+      dirState.isAdmin = false;
+      dirState.adminChecked = true;
+      return false;
+    }
+  }
+
+  // ─── Lightbox ────────────────────────────────────────────────────────────────
+  window.openGalleryLightbox = function (src) {
+    var cleanSrc = safeUrl(src);
+    if (!cleanSrc) return;
+    var lightbox = document.getElementById('college-gallery-lightbox');
+    if (!lightbox) {
+      lightbox = document.createElement('div');
+      lightbox.id = 'college-gallery-lightbox';
+      lightbox.style.cssText = 'display:none;position:fixed;inset:0;background:rgba(15,23,42,0.9);z-index:1000005;justify-content:center;align-items:center;cursor:zoom-out;padding:24px;';
+      lightbox.onclick = window.closeGalleryLightbox;
+
+      var closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.setAttribute('aria-label', 'Close image preview');
+      closeBtn.style.cssText = 'position:absolute;top:18px;right:24px;color:#fff;background:rgba(255,255,255,0.15);border:none;width:42px;height:42px;border-radius:50%;font-size:24px;cursor:pointer;display:flex;align-items:center;justify-content:center;';
+      closeBtn.innerHTML = '&times;';
+      lightbox.appendChild(closeBtn);
+
+      var img = document.createElement('img');
+      img.id = 'college-gallery-lightbox-img';
+      img.style.cssText = 'max-width:92%;max-height:88vh;object-fit:contain;border-radius:12px;box-shadow:0 25px 50px rgba(0,0,0,0.5);';
+      img.onclick = function (e) { e.stopPropagation(); };
+      lightbox.appendChild(img);
+
+      document.body.appendChild(lightbox);
+    }
+    var imgEl = document.getElementById('college-gallery-lightbox-img');
+    imgEl.src = cleanSrc;
+    lightbox.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+  };
+
+  window.closeGalleryLightbox = function () {
+    var lightbox = document.getElementById('college-gallery-lightbox');
+    if (lightbox) {
+      lightbox.style.display = 'none';
+      document.body.style.overflow = '';
+    }
+  };
+
+  // ─── Directory Page ──────────────────────────────────────────────────────────
+  function buildDirectoryShell() {
+    var container = document.getElementById('section-colleges');
+    if (!container) return;
+
+    container.innerHTML =
+      '<div class="ci-container">' +
+      '  <div class="ci-hero-card">' +
+      '    <div class="ci-hero-top">' +
+      '      <div>' +
+      '        <div class="ci-badge-pill"><i class="fa-solid fa-building-columns"></i> Central Medical College Database</div>' +
+      '        <h1 class="ci-page-title">College Information</h1>' +
+      '        <p class="ci-page-subtitle">Explore complete information about medical and healthcare colleges.</p>' +
+      '      </div>' +
+      '      <div class="ci-admin-actions" id="ciAdminHeaderActions" style="display:none;">' +
+      '        <button type="button" class="ci-btn-primary" id="ciAddCollegeBtn">' +
+      '          <i class="fa-solid fa-plus"></i> Add College' +
+      '        </button>' +
+      '      </div>' +
+      '    </div>' +
+      '    <div class="ci-filter-bar">' +
+      '      <div class="ci-input-wrap">' +
+      '        <i class="fa-solid fa-magnifying-glass"></i>' +
+      '        <input type="text" id="ciSearchInput" class="ci-input" placeholder="Search college by name, city or state..." value="' + esc(dirState.search) + '" />' +
+      '      </div>' +
+      '      <select id="ciStateFilter" class="ci-select" aria-label="Filter by State">' +
+      '        <option value="">All States</option>' +
+      INDIAN_STATES.map(function (st) {
+        return '<option value="' + esc(st) + '"' + (dirState.stateFilter === st ? ' selected' : '') + '>' + esc(st) + '</option>';
+      }).join('') +
+      '      </select>' +
+      '      <select id="ciTypeFilter" class="ci-select" aria-label="Filter by College Type">' +
+      '        <option value="">All College Types</option>' +
+      COLLEGE_TYPES.map(function (t) {
+        return '<option value="' + esc(t) + '"' + (dirState.typeFilter === t ? ' selected' : '') + '>' + esc(t) + '</option>';
+      }).join('') +
+      '      </select>' +
+      '      <select id="ciCourseFilter" class="ci-select" aria-label="Filter by Course">' +
+      '        <option value="">All Courses</option>' +
+      COURSE_OPTIONS.map(function (c) {
+        return '<option value="' + esc(c) + '"' + (dirState.courseFilter === c ? ' selected' : '') + '>' + esc(c) + '</option>';
+      }).join('') +
+      '      </select>' +
+      '      <select id="ciOwnershipFilter" class="ci-select" aria-label="Filter by Ownership">' +
+      '        <option value="">All Ownerships</option>' +
+      OWNERSHIP_OPTIONS.map(function (o) {
+        return '<option value="' + esc(o) + '"' + (dirState.ownershipFilter === o ? ' selected' : '') + '>' + esc(o) + '</option>';
+      }).join('') +
+      '      </select>' +
+      '      <button type="button" id="ciResetFiltersBtn" class="ci-btn-outline" title="Reset all filters">' +
+      '        <i class="fa-solid fa-rotate-left"></i> Reset' +
+      '      </button>' +
+      '    </div>' +
+      '  </div>' +
+      '  <div class="ci-toolbar">' +
+      '    <div class="ci-results-meta" id="ciResultsMeta">Loading colleges...</div>' +
+      '    <div class="ci-toolbar-controls">' +
+      '      <select id="ciSortSelect" class="ci-select" style="width:auto;min-width:190px;height:38px;" aria-label="Sort colleges">' +
+      '        <option value="name_asc"' + (dirState.sortBy === 'name_asc' ? ' selected' : '') + '>Sort: Name (A - Z)</option>' +
+      '        <option value="name_desc"' + (dirState.sortBy === 'name_desc' ? ' selected' : '') + '>Sort: Name (Z - A)</option>' +
+      '        <option value="year_desc"' + (dirState.sortBy === 'year_desc' ? ' selected' : '') + '>Sort: Newest Established</option>' +
+      '        <option value="year_asc"' + (dirState.sortBy === 'year_asc' ? ' selected' : '') + '>Sort: Oldest Established</option>' +
+      '        <option value="updated_desc"' + (dirState.sortBy === 'updated_desc' ? ' selected' : '') + '>Sort: Recently Updated</option>' +
+      '      </select>' +
+      '      <div class="ci-view-toggle" role="group" aria-label="View layout toggle">' +
+      '        <button type="button" class="ci-view-btn' + (dirState.viewMode === 'grid' ? ' active' : '') + '" data-view="grid"><i class="fa-solid fa-grip"></i> Grid</button>' +
+      '        <button type="button" class="ci-view-btn' + (dirState.viewMode === 'list' ? ' active' : '') + '" data-view="list"><i class="fa-solid fa-list"></i> List</button>' +
+      '      </div>' +
+      '    </div>' +
+      '  </div>' +
+      '  <div id="ciDirectoryBody"></div>' +
+      '  <div id="ciPaginationBar" class="ci-pagination"></div>' +
+      '</div>';
+
+    bindDirectoryEvents();
+    dirState.initialized = true;
+  }
+
+  function bindDirectoryEvents() {
+    var searchInput = document.getElementById('ciSearchInput');
+    var stateFilter = document.getElementById('ciStateFilter');
+    var typeFilter = document.getElementById('ciTypeFilter');
+    var courseFilter = document.getElementById('ciCourseFilter');
+    var ownershipFilter = document.getElementById('ciOwnershipFilter');
+    var sortSelect = document.getElementById('ciSortSelect');
+    var resetBtn = document.getElementById('ciResetFiltersBtn');
+    var addBtn = document.getElementById('ciAddCollegeBtn');
+
+    if (searchInput) {
+      searchInput.addEventListener('input', function (e) {
+        dirState.search = e.target.value;
+        dirState.page = 1;
+        clearTimeout(dirState.searchDebounce);
+        dirState.searchDebounce = setTimeout(fetchDirectoryColleges, 280);
+      });
+    }
+
+    [
+      [stateFilter, 'stateFilter'],
+      [typeFilter, 'typeFilter'],
+      [courseFilter, 'courseFilter'],
+      [ownershipFilter, 'ownershipFilter']
+    ].forEach(function (pair) {
+      if (pair[0]) {
+        pair[0].addEventListener('change', function (e) {
+          dirState[pair[1]] = e.target.value;
+          dirState.page = 1;
+          fetchDirectoryColleges();
+        });
+      }
+    });
+
+    if (sortSelect) {
+      sortSelect.addEventListener('change', function (e) {
+        dirState.sortBy = e.target.value;
+        dirState.page = 1;
+        fetchDirectoryColleges();
+      });
+    }
+
+    if (resetBtn) {
+      resetBtn.addEventListener('click', function () {
+        dirState.search = '';
+        dirState.stateFilter = '';
+        dirState.typeFilter = '';
+        dirState.courseFilter = '';
+        dirState.ownershipFilter = '';
+        dirState.sortBy = 'name_asc';
+        dirState.page = 1;
+        if (searchInput) searchInput.value = '';
+        if (stateFilter) stateFilter.value = '';
+        if (typeFilter) typeFilter.value = '';
+        if (courseFilter) courseFilter.value = '';
+        if (ownershipFilter) ownershipFilter.value = '';
+        if (sortSelect) sortSelect.value = 'name_asc';
+        fetchDirectoryColleges();
+      });
+    }
+
+    document.querySelectorAll('#section-colleges .ci-view-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        dirState.viewMode = btn.getAttribute('data-view');
+        document.querySelectorAll('#section-colleges .ci-view-btn').forEach(function (b) {
+          b.classList.toggle('active', b === btn);
+        });
+        renderDirectoryResults();
+      });
+    });
+
+    if (addBtn) {
+      addBtn.addEventListener('click', function () {
+        openAdminCollegeModal(null);
+      });
+    }
+  }
+
+  async function fetchDirectoryColleges() {
+    var bodyEl = document.getElementById('ciDirectoryBody');
+    var metaEl = document.getElementById('ciResultsMeta');
+    var pageEl = document.getElementById('ciPaginationBar');
+    if (!bodyEl) return;
+
+    if (!window.supabaseClient) {
+      dirState.error = 'Database connection is still initializing. Please try again.';
+      renderDirectoryResults();
       return;
     }
 
-    // Fetch related data in parallel
-    const [
-      { data: fees },
-      { data: facilities },
-      { data: hospitalInfo },
-      { data: cutoffs },
-      { data: gallery },
-      { data: prosCons }
-    ] = await Promise.all([
-      window.supabaseClient.from('fees_structure').select('*').eq('college_id', college.id),
-      window.supabaseClient.from('facilities').select('*').eq('college_id', college.id).single(),
-      window.supabaseClient.from('hospital_info').select('*').eq('college_id', college.id).single(),
-      window.supabaseClient.from('cutoffs').select('*').eq('college_id', college.id).order('year', { ascending: false }),
-      window.supabaseClient.from('gallery').select('*').eq('college_id', college.id),
-      window.supabaseClient.from('pros_cons').select('*').eq('college_id', college.id)
-    ]);
+    dirState.loading = true;
+    dirState.error = null;
+    if (metaEl) metaEl.textContent = 'Loading colleges...';
+    if (pageEl) pageEl.innerHTML = '';
+    bodyEl.innerHTML =
+      '<div class="ci-skeleton-grid">' +
+      '<div class="ci-skeleton-card"></div><div class="ci-skeleton-card"></div><div class="ci-skeleton-card"></div>' +
+      '</div>';
 
-    window.collegeDataCache[slug] = {
-      college, fees, facilities, hospitalInfo, cutoffs, gallery, prosCons
-    };
+    try {
+      var isAdmin = await checkAdminStatus();
+      var adminBox = document.getElementById('ciAdminHeaderActions');
+      if (adminBox) {
+        adminBox.style.display = isAdmin ? 'flex' : 'none';
+      }
 
-    renderCollegePage(college, fees, facilities, hospitalInfo, cutoffs, gallery, prosCons);
-  } catch (err) {
-    console.error('Error loading college data:', err);
-    document.getElementById('college-content').innerHTML = '<p style="text-align:center; padding: 50px;">Error loading college data.</p>';
-  }
-}
+      var query = window.supabaseClient
+        .from('college_information')
+        .select(
+          'id, college_id, college_name, short_name, slug, college_type, ownership, establishment_year, city, state, college_image, mbbs_annual_intake, courses_information, seat_information, reviews_information, ranking_information, publication_status, verification_status, updated_at',
+          { count: 'exact' }
+        );
 
-function renderCollegeHero(college) {
-  var heroSrc = college.main_image || COLLEGE_PLACEHOLDER_IMG;
-  return `
-    <style>
-      .ch-container {
-        display: grid;
-        grid-template-columns: 1fr;
-        height: 400px;
-        border-radius: 20px;
-        overflow: hidden;
-        margin-bottom: 24px;
-        background: #f8fafc;
-        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1);
+      if (!isAdmin) {
+        query = query.eq('publication_status', 'published');
       }
-      .ch-img-layer {
-        grid-column: 1 / -1;
-        grid-row: 1 / -1;
-        width: 100%;
-        height: 100%;
-        display: flex;
-        justify-content: flex-end;
-      }
-      .ch-img-layer img {
-        width: 60%;
-        height: 100%;
-        object-fit: contain;
-        object-position: right center;
-      }
-      .ch-content-layer {
-        grid-column: 1 / -1;
-        grid-row: 1 / -1;
-        width: 55%;
-        padding: 40px;
-        background: linear-gradient(to right, #ffffff 80%, rgba(255,255,255,0) 100%);
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        z-index: 10;
-      }
-      .ch-badge {
-        background: #1e3a8a;
-        color: #ffffff;
-        padding: 6px 12px;
-        border-radius: 8px;
-        font-size: 13px;
-        font-weight: 700;
-        width: max-content;
-        margin-bottom: 16px;
-      }
-      .ch-title {
-        font-size: 38px;
-        font-weight: 800;
-        color: #1e3a8a;
-        margin: 0 0 8px 0;
-        line-height: 1.2;
-      }
-      .ch-subtitle {
-        color: #64748b;
-        font-size: 16px;
-        margin: 0 0 20px 0;
-        font-weight: 500;
-      }
-      .ch-location {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        color: #334155;
-        font-weight: 600;
-        font-size: 15px;
-        margin-bottom: 24px;
-      }
-      .ch-info-grid {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 16px;
-      }
-      .ch-info-item {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        color: #475569;
-        font-size: 14px;
-        font-weight: 500;
-      }
-      .ch-icon-box {
-        width: 32px;
-        height: 32px;
-        border-radius: 8px;
-        background: #eff6ff;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: #3b82f6;
-      }
-      @media (max-width: 768px) {
-        .ch-container {
-          display: flex;
-          flex-direction: column;
-          height: auto;
-        }
-        .ch-img-layer {
-          width: 100%;
-          height: 250px;
-          order: 1;
-        }
-        .ch-img-layer img {
-          width: 100%;
-        }
-        .ch-content-layer {
-          width: 100%;
-          padding: 24px;
-          background: #ffffff;
-          order: 2;
-        }
-        .ch-title {
-          font-size: 28px;
-        }
-        .ch-info-grid {
-          grid-template-columns: 1fr;
+
+      var qTerm = (dirState.search || '').trim();
+      if (qTerm) {
+        var safeTerm = qTerm.replace(/[%_,()]/g, ' ').trim();
+        if (safeTerm) {
+          query = query.or(
+            'college_name.ilike.%' + safeTerm + '%,short_name.ilike.%' + safeTerm + '%,city.ilike.%' + safeTerm + '%,state.ilike.%' + safeTerm + '%'
+          );
         }
       }
-    </style>
-    <div class="ch-container">
-      <div class="ch-img-layer">
-        <img src="${heroSrc}" alt="${college.name}" loading="lazy" onerror="this.onerror=null;this.src='${COLLEGE_PLACEHOLDER_IMG}';" />
-      </div>
-      <div class="ch-content-layer">
-        <div class="ch-badge">NEET 2026</div>
-        <h1 class="ch-title">${college.name}</h1>
-        <p class="ch-subtitle">Premier Medical Education & Research Institute</p>
-        
-        <div class="ch-location">
-          <i class="fa-solid fa-location-dot" style="color: #ef4444;"></i>
-          ${college.location || 'Unknown'}, ${college.state || ''}
-        </div>
-        
-        <div class="ch-info-grid">
-          <div class="ch-info-item">
-            <div class="ch-icon-box"><i class="fa-solid fa-building-columns"></i></div>
-            ${college.type || 'Government'}
-          </div>
-          <div class="ch-info-item">
-            <div class="ch-icon-box"><i class="fa-solid fa-calendar-alt"></i></div>
-            Est. ${college.established_year || 'N/A'}
-          </div>
-          <div class="ch-info-item">
-            <div class="ch-icon-box"><i class="fa-solid fa-stethoscope"></i></div>
-            MBBS, MD, MS
-          </div>
-          <div class="ch-info-item">
-            <div class="ch-icon-box"><i class="fa-solid fa-users"></i></div>
-            100+ Seats
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-}
 
+      if (dirState.stateFilter) query = query.eq('state', dirState.stateFilter);
+      if (dirState.typeFilter) query = query.eq('college_type', dirState.typeFilter);
+      if (dirState.ownershipFilter) query = query.eq('ownership', dirState.ownershipFilter);
+      if (dirState.courseFilter) query = query.contains('courses_information', [{ name: dirState.courseFilter }]);
 
-function renderAboutAndFees(college, fees) {
-  let aboutHtml = `
-    <div style="background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); display: flex; flex-direction: column; height: 100%;">
-      <h2 style="font-size: 20px; font-weight: 700; color: #1e293b; margin-top: 0; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
-        <i class="fa-solid fa-circle-info" style="color: #3b82f6;"></i> About College
-      </h2>
-      <p style="color: #475569; line-height: 1.7; font-size: 15px; margin: 0; flex-grow: 1;">${college.description || 'No description available.'}</p>
-    </div>
-  `;
+      switch (dirState.sortBy) {
+        case 'name_desc':
+          query = query.order('college_name', { ascending: false });
+          break;
+        case 'year_desc':
+          query = query.order('establishment_year', { ascending: false, nullsFirst: false });
+          break;
+        case 'year_asc':
+          query = query.order('establishment_year', { ascending: true, nullsFirst: false });
+          break;
+        case 'updated_desc':
+          query = query.order('updated_at', { ascending: false });
+          break;
+        default:
+          query = query.order('college_name', { ascending: true });
+          break;
+      }
 
-  let feesRows = '';
-  let total = 0;
-  if (fees && fees.length > 0) {
-    total = fees.reduce((sum, item) => sum + Number(item.fees), 0);
-    feesRows = fees.map(item => `
-      <div style="display: flex; justify-content: space-between; padding: 12px 0; border-bottom: 1px solid #f1f5f9;">
-        <span style="color: #475569; font-weight: 500;">${item.category}</span>
-        <span style="color: #0f172a; font-weight: 600;">₹${Number(item.fees).toLocaleString('en-IN')}</span>
-      </div>
-    `).join('');
-  } else {
-    feesRows = `<p style="color: #64748b; font-size: 14px; text-align: center; padding: 20px 0;">Fee details not available.</p>`;
+      var from = (dirState.page - 1) * PAGE_SIZE;
+      var to = from + PAGE_SIZE - 1;
+      query = query.range(from, to);
+
+      var { data, error, count } = await query;
+      if (error) throw error;
+
+      dirState.colleges = data || [];
+      dirState.totalCount = typeof count === 'number' ? count : dirState.colleges.length;
+    } catch (err) {
+      console.error('[CollegeInfo] Directory fetch error:', err);
+      dirState.error = err.message || 'Unable to load college records.';
+      dirState.colleges = [];
+      dirState.totalCount = 0;
+    } finally {
+      dirState.loading = false;
+      renderDirectoryResults();
+    }
   }
 
-  let feesHtml = `
-    <div style="background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); display: flex; flex-direction: column; height: 100%;">
-      <h2 style="font-size: 20px; font-weight: 700; color: #1e293b; margin-top: 0; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;">
-        <i class="fa-solid fa-wallet" style="color: #10b981;"></i> Fees Structure
-      </h2>
-      <div style="flex-grow: 1; display: flex; align-items: center; justify-content: center;">
-        <div style="width: 100%; background: #ecfdf5; padding: 24px; border-radius: 12px; display: flex; justify-content: center; align-items: center; border: 1px solid #a7f3d0;">
-          <span style="font-size: 28px; font-weight: 800; color: #059669; background: #fff; padding: 12px 40px; border-radius: 30px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">₹${total.toLocaleString('en-IN')}</span>
-        </div>
-      </div>
-    </div>
-  `;
+  function extractCourseNames(coursesInfo) {
+    var rows = C().asArray(coursesInfo);
+    return rows
+      .map(function (c) {
+        return typeof c === 'string' ? c : (c.name || c.course || c.title || '');
+      })
+      .filter(Boolean);
+  }
 
-  return `
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-bottom: 32px;">
-      ${aboutHtml}
-      ${feesHtml}
-    </div>
-  `;
-}
+  function extractSeatCount(col) {
+    if (col.mbbs_annual_intake) return Number(col.mbbs_annual_intake).toLocaleString('en-IN');
+    var seatInfo = col.seat_information;
+    if (!seatInfo) return '--';
+    if (seatInfo.total_seats !== undefined && seatInfo.total_seats !== null && seatInfo.total_seats !== '') {
+      return Number(seatInfo.total_seats).toLocaleString('en-IN');
+    }
+    var rows = C().asArray(seatInfo);
+    if (!rows.length) return '--';
+    var sum = rows.reduce(function (acc, r) { return acc + (Number(r.seats || r.count) || 0); }, 0);
+    return sum > 0 ? sum.toLocaleString('en-IN') : '--';
+  }
 
-function renderFacilitiesAndHospital(facilities, hospitalInfo) {
-  const list = [];
-  if (facilities) {
-    [
-      { name: 'Hostel', value: facilities.hostel, icon: 'fa-bed' },
-      { name: 'Mess', value: facilities.mess, icon: 'fa-utensils' },
-      { name: 'Library', value: facilities.library, icon: 'fa-book' },
-      { name: 'Sports', value: facilities.sports, icon: 'fa-basketball' },
-      { name: 'WiFi', value: facilities.wifi, icon: 'fa-wifi' }
-    ].forEach(item => {
-      if (item.value && item.value.toLowerCase() !== 'no') list.push(item);
+  function renderDirectoryCard(col) {
+    var imgSrc = safeUrl(col.college_image) || PLACEHOLDER_SVG;
+    var ownership = col.ownership || 'Not specified';
+    var isGovt = /govt|government|central|aiims/i.test(ownership);
+    var courses = extractCourseNames(col.courses_information);
+    var seatCount = extractSeatCount(col);
+    var rating = col.reviews_information && col.reviews_information.average_rating
+      ? col.reviews_information.average_rating
+      : null;
+
+    var locationParts = [col.city, col.state].filter(Boolean);
+    var locationText = locationParts.length ? locationParts.join(', ') : '--';
+
+    var adminActionsHtml = dirState.isAdmin
+      ? '<div style="display:flex;gap:6px;">' +
+        '  <button type="button" class="ci-btn-outline ci-card-edit-btn" data-id="' + esc(col.id) + '" title="Edit College" style="padding:8px 10px;"><i class="fa-solid fa-pen"></i></button>' +
+        '  <button type="button" class="ci-btn-danger ci-card-del-btn" data-id="' + esc(col.id) + '" data-name="' + esc(col.college_name) + '" title="Delete College" style="padding:8px 10px;"><i class="fa-solid fa-trash"></i></button>' +
+        '</div>'
+      : '';
+
+    return (
+      '<article class="ci-card">' +
+      '  <div class="ci-card-media">' +
+      '    <img src="' + esc(imgSrc) + '" alt="' + esc(col.college_name) + (col.city ? ', ' + esc(col.city) : '') + '" loading="lazy" onerror="this.onerror=null;this.src=\'' + PLACEHOLDER_SVG + '\';" />' +
+      '    <div class="ci-card-badges">' +
+      '      <span class="ci-pill ' + (isGovt ? 'ci-pill-govt' : 'ci-pill-private') + '">' + esc(ownership) + '</span>' +
+      (col.college_type ? '<span class="ci-pill ci-pill-yellow">' + esc(col.college_type) + '</span>' : '') +
+      '    </div>' +
+      '  </div>' +
+      '  <div class="ci-card-body">' +
+      '    <div class="ci-card-title-row">' +
+      '      <h3 class="ci-card-name">' + esc(col.college_name) + '</h3>' +
+      (col.short_name ? '<span class="ci-card-short">' + esc(col.short_name) + '</span>' : '') +
+      '    </div>' +
+      '    <div class="ci-card-location"><i class="fa-solid fa-location-dot" style="color:#7B2FF7;"></i> ' + esc(locationText) + '</div>' +
+      '    <div class="ci-card-courses">' +
+      (courses.length
+        ? courses.slice(0, 4).map(function (c) { return '<span class="ci-course-chip">' + esc(c) + '</span>'; }).join('')
+        : '<span class="ci-course-chip" style="color:#64748B;">Courses --</span>') +
+      '    </div>' +
+      '    <div class="ci-card-stats">' +
+      '      <div><div class="ci-card-stat-label">Est. Year</div><div class="ci-card-stat-val">' + (col.establishment_year ? esc(col.establishment_year) : '--') + '</div></div>' +
+      '      <div><div class="ci-card-stat-label">MBBS Seats</div><div class="ci-card-stat-val">' + esc(seatCount) + '</div></div>' +
+      '      <div><div class="ci-card-stat-label">Rating</div><div class="ci-card-stat-val">' + (rating ? '★ ' + esc(rating) : '--') + '</div></div>' +
+      '    </div>' +
+      '    <div class="ci-card-footer">' +
+      '      <button type="button" class="ci-btn-primary ci-view-details-btn" data-slug="' + esc(col.slug) + '" style="flex:1;">' +
+      '        View Details <i class="fa-solid fa-arrow-right"></i>' +
+      '      </button>' +
+      adminActionsHtml +
+      '    </div>' +
+      '  </div>' +
+      '</article>'
+    );
+  }
+
+  function renderDirectoryResults() {
+    var bodyEl = document.getElementById('ciDirectoryBody');
+    var metaEl = document.getElementById('ciResultsMeta');
+    var pageEl = document.getElementById('ciPaginationBar');
+    if (!bodyEl) return;
+
+    if (dirState.error) {
+      if (metaEl) metaEl.textContent = 'Connection issue';
+      bodyEl.innerHTML =
+        '<div class="ci-state-box">' +
+        '  <div class="ci-state-icon" style="background:#FEE2E2;color:#DC2626;"><i class="fa-solid fa-triangle-exclamation"></i></div>' +
+        '  <h2 class="ci-state-title">Unable to load colleges</h2>' +
+        '  <p class="ci-state-desc">' + esc(dirState.error) + '</p>' +
+        '  <button type="button" class="ci-btn-primary" id="ciRetryBtn"><i class="fa-solid fa-rotate-right"></i> Retry</button>' +
+        '</div>';
+      var retryBtn = document.getElementById('ciRetryBtn');
+      if (retryBtn) retryBtn.addEventListener('click', fetchDirectoryColleges);
+      return;
+    }
+
+    var hasActiveFilters = Boolean(
+      dirState.search.trim() || dirState.stateFilter || dirState.typeFilter || dirState.courseFilter || dirState.ownershipFilter
+    );
+
+    if (metaEl) {
+      metaEl.textContent = dirState.totalCount === 1 ? '1 college found' : dirState.totalCount + ' colleges found';
+    }
+
+    if (!dirState.colleges.length) {
+      bodyEl.innerHTML =
+        '<div class="ci-state-box">' +
+        '  <div class="ci-state-icon"><i class="fa-solid fa-building-columns"></i></div>' +
+        '  <h2 class="ci-state-title">' + (hasActiveFilters ? 'No matching colleges found' : 'No College Records Added Yet') + '</h2>' +
+        '  <p class="ci-state-desc">' +
+        (hasActiveFilters
+          ? 'Try clearing or adjusting your search query and filters to see available colleges.'
+          : 'The College Information directory is ready and connected. Published colleges will appear here once added by an administrator.') +
+        '  </p>' +
+        (hasActiveFilters
+          ? '<button type="button" class="ci-btn-outline" id="ciEmptyResetBtn"><i class="fa-solid fa-rotate-left"></i> Clear Filters</button>'
+          : (dirState.isAdmin
+            ? '<button type="button" class="ci-btn-primary" id="ciEmptyAddBtn"><i class="fa-solid fa-plus"></i> Add First College</button>'
+            : '')) +
+        '</div>';
+
+      var emptyReset = document.getElementById('ciEmptyResetBtn');
+      if (emptyReset) emptyReset.addEventListener('click', function () {
+        var r = document.getElementById('ciResetFiltersBtn');
+        if (r) r.click();
+      });
+      var emptyAdd = document.getElementById('ciEmptyAddBtn');
+      if (emptyAdd) emptyAdd.addEventListener('click', function () { openAdminCollegeModal(null); });
+      if (pageEl) pageEl.innerHTML = '';
+      return;
+    }
+
+    bodyEl.innerHTML =
+      '<div class="ci-grid' + (dirState.viewMode === 'list' ? ' list-view' : '') + '">' +
+      dirState.colleges.map(renderDirectoryCard).join('') +
+      '</div>';
+
+    bodyEl.querySelectorAll('.ci-view-details-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var slug = btn.getAttribute('data-slug');
+        if (slug) window.navigate('college/' + slug);
+      });
+    });
+
+    bodyEl.querySelectorAll('.ci-card-edit-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () { openAdminCollegeModal(btn.getAttribute('data-id')); });
+    });
+
+    bodyEl.querySelectorAll('.ci-card-del-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        deleteCollegeRecord(btn.getAttribute('data-id'), btn.getAttribute('data-name'));
+      });
+    });
+
+    renderPagination();
+  }
+
+  function renderPagination() {
+    var pageEl = document.getElementById('ciPaginationBar');
+    if (!pageEl) return;
+    var totalPages = Math.ceil(dirState.totalCount / PAGE_SIZE);
+    if (totalPages <= 1) {
+      pageEl.innerHTML = '';
+      return;
+    }
+
+    var buttons = [];
+    buttons.push('<button type="button" class="ci-page-btn" data-page="' + (dirState.page - 1) + '"' + (dirState.page <= 1 ? ' disabled' : '') + '>Prev</button>');
+    for (var p = 1; p <= totalPages; p++) {
+      if (p === 1 || p === totalPages || Math.abs(p - dirState.page) <= 1) {
+        buttons.push('<button type="button" class="ci-page-btn' + (p === dirState.page ? ' active' : '') + '" data-page="' + p + '">' + p + '</button>');
+      } else if (Math.abs(p - dirState.page) === 2) {
+        buttons.push('<span style="color:#64748B;padding:0 4px;">...</span>');
+      }
+    }
+    buttons.push('<button type="button" class="ci-page-btn" data-page="' + (dirState.page + 1) + '"' + (dirState.page >= totalPages ? ' disabled' : '') + '>Next</button>');
+
+    pageEl.innerHTML = buttons.join('');
+    pageEl.querySelectorAll('.ci-page-btn[data-page]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var next = Number(btn.getAttribute('data-page'));
+        if (next >= 1 && next <= totalPages && next !== dirState.page) {
+          dirState.page = next;
+          fetchDirectoryColleges();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      });
     });
   }
 
-  let facHtml = `
-    <div style="background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); height: 100%;">
-      <h2 style="font-size: 20px; font-weight: 700; color: #1e293b; margin-top: 0; margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
-        <i class="fa-solid fa-building" style="color: #6366f1;"></i> Facilities
-      </h2>
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 12px;">
-        ${list.length ? list.map(item => `
-          <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 16px 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; transition: all 0.2s;" onmouseover="this.style.borderColor='#818cf8';this.style.backgroundColor='#eef2ff';" onmouseout="this.style.borderColor='#e2e8f0';this.style.backgroundColor='#f8fafc';">
-            <i class="fa-solid ${item.icon}" style="color: #6366f1; font-size: 24px; margin-bottom: 8px;"></i>
-            <span style="font-weight: 600; color: #334155; font-size: 14px;">${item.name}</span>
-          </div>
-        `).join('') : '<p style="color: #64748b; font-size: 14px; text-align: center; padding: 20px 0; width: 100%;">Details not available.</p>'}
-      </div>
-    </div>
-  `;
+  window.loadCollegeDirectory = function () {
+    if (!dirState.initialized) {
+      buildDirectoryShell();
+    }
+    fetchDirectoryColleges();
+  };
 
-  let hospHtml = `
-    <div style="background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); height: 100%;">
-      <h2 style="font-size: 20px; font-weight: 700; color: #1e293b; margin-top: 0; margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
-        <i class="fa-solid fa-hospital" style="color: #ef4444;"></i> Hospital Info
-      </h2>
-      <div style="display: grid; grid-template-columns: 1fr; gap: 16px;">
-        <div style="display: flex; align-items: center; padding: 16px; background: #fef2f2; border-radius: 12px; border: 1px solid #fecaca;">
-          <div style="width: 48px; height: 48px; background: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-right: 16px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-            <i class="fa-solid fa-bed-pulse" style="color: #ef4444; font-size: 20px;"></i>
-          </div>
-          <div>
-            <div style="font-size: 13px; color: #7f1d1d; text-transform: uppercase; font-weight: 600;">Bed Count</div>
-            <div style="font-size: 16px; font-weight: 700; color: #991b1b;">${hospitalInfo?.bed_count || 'N/A'}</div>
-          </div>
-        </div>
-        <div style="display: flex; align-items: center; padding: 16px; background: #f0fdf4; border-radius: 12px; border: 1px solid #bbf7d0;">
-          <div style="width: 48px; height: 48px; background: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-right: 16px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-            <i class="fa-solid fa-users" style="color: #10b981; font-size: 20px;"></i>
-          </div>
-          <div>
-            <div style="font-size: 13px; color: #14532d; text-transform: uppercase; font-weight: 600;">Patient Flow</div>
-            <div style="font-size: 16px; font-weight: 700; color: #166534;">${hospitalInfo?.patient_flow || 'N/A'}</div>
-          </div>
-        </div>
-        <div style="display: flex; align-items: center; padding: 16px; background: #f3e8ff; border-radius: 12px; border: 1px solid #e9d5ff;">
-          <div style="width: 48px; height: 48px; background: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin-right: 16px; box-shadow: 0 2px 4px rgba(0,0,0,0.05);">
-            <i class="fa-solid fa-user-doctor" style="color: #9333ea; font-size: 20px;"></i>
-          </div>
-          <div>
-            <div style="font-size: 13px; color: #581c87; text-transform: uppercase; font-weight: 600;">Internship</div>
-            <div style="font-size: 16px; font-weight: 700; color: #6b21a8;">${hospitalInfo?.internship || 'N/A'}</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
+  // ─── Individual College Profile Page ─────────────────────────────────────────
+  window.loadCollegeData = async function (slug) {
+    var container = document.getElementById('college-content');
+    if (!container) return;
 
-  return `
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px; margin-bottom: 32px;">
-      ${facHtml}
-      ${hospHtml}
-    </div>
-  `;
-}
+    if (!slug) {
+      renderProfileError('No college specified.');
+      return;
+    }
 
-function renderThreeCardsGrid(cutoffs) {
-  let cardStyle = "background: #fff; border-radius: 16px; padding: 24px; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); display: flex; flex-direction: column;";
-  let titleStyle = "font-size: 18px; font-weight: 700; color: #1e293b; margin-top: 0; margin-bottom: 16px; display: flex; align-items: center; gap: 8px;";
+    container.innerHTML =
+      '<div class="ci-container"><div class="ci-skeleton-grid">' +
+      '<div class="ci-skeleton-card"></div><div class="ci-skeleton-card"></div><div class="ci-skeleton-card"></div>' +
+      '</div></div>';
 
-  return `
-    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px; margin-bottom: 32px;">
-      <div style="${cardStyle}">
-        <h2 style="${titleStyle}">
-          <i class="fa-solid fa-book-open" style="color: #0ea5e9;"></i> Courses Offered
-        </h2>
-        <div style="display: flex; flex-direction: column; gap: 12px; flex-grow: 1; justify-content: center;">
-          <div style="display: flex; align-items: center; gap: 12px; padding: 12px; background: #f8fafc; border-radius: 8px;">
-            <i class="fa-solid fa-stethoscope" style="color: #0ea5e9; font-size: 20px;"></i>
-            <div>
-              <div style="font-weight: 600; color: #1e293b; font-size: 15px;">MBBS</div>
-              <div style="font-size: 13px; color: #64748b;">Undergraduate • 5.5 Yrs</div>
-            </div>
-          </div>
-          <div style="display: flex; align-items: center; gap: 12px; padding: 12px; background: #f8fafc; border-radius: 8px;">
-            <i class="fa-solid fa-microscope" style="color: #0ea5e9; font-size: 20px;"></i>
-            <div>
-              <div style="font-weight: 600; color: #1e293b; font-size: 15px;">MD / MS</div>
-              <div style="font-size: 13px; color: #64748b;">Postgraduate • 3 Yrs</div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div style="${cardStyle}">
-        <h2 style="${titleStyle}">
-          <i class="fa-solid fa-chalkboard-user" style="color: #ec4899;"></i> Faculty Profile
-        </h2>
-         <div style="display: flex; flex-direction: column; gap: 16px; flex-grow: 1; justify-content: center;">
-            <div style="display: flex; align-items: center; gap: 16px;">
-               <div style="width: 50px; height: 50px; background: #fbcfe8; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
-                  <i class="fa-solid fa-user-tie" style="color: #be185d; font-size: 20px;"></i>
-               </div>
-               <div>
-                  <div style="font-weight: 700; color: #1e293b; font-size: 20px;">600+</div>
-                  <div style="font-size: 14px; color: #64748b; font-weight: 500;">Experienced Faculty</div>
-               </div>
-            </div>
-            <div style="display: flex; align-items: center; gap: 16px;">
-               <div style="width: 50px; height: 50px; background: #fbcfe8; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
-                  <i class="fa-solid fa-graduation-cap" style="color: #be185d; font-size: 20px;"></i>
-               </div>
-               <div>
-                  <div style="font-weight: 700; color: #1e293b; font-size: 20px;">Strong</div>
-                  <div style="font-size: 14px; color: #64748b; font-weight: 500;">Faculty Support System</div>
-               </div>
-            </div>
-        </div>
-      </div>
-    </div>
-  `;
-}
+    if (!window.supabaseClient) {
+      renderProfileError('Database client is not ready. Please refresh the page.');
+      return;
+    }
 
+    try {
+      await checkAdminStatus();
 
-function renderGalleryGridUpdated(gallery) {
-  if (!gallery || gallery.length === 0) return '';
-  var images = gallery.slice(0, 4);
-  
-  return `
-    <div style="margin-bottom: 32px;">
-      <h2 style="font-size: 20px; font-weight: 700; color: #1e293b; margin-top: 0; margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
-        <i class="fa-solid fa-images" style="color: #8b5cf6;"></i> Campus Gallery
-      </h2>
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
-        ${images.map(function(img) {
-          var imgSrc = img.image_url || COLLEGE_PLACEHOLDER_IMG;
-          return `
-          <div style="border-radius: 16px; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); cursor: pointer;" onclick="window.openGalleryLightbox('${imgSrc}')">
-            <img src="${imgSrc}"
-                 alt="Campus photo"
-                 loading="lazy"
-                 onerror="this.onerror=null;this.src='${COLLEGE_PLACEHOLDER_IMG}';"
-                 style="width: 100%; height: 180px; object-fit: cover; display: block; transition: transform 0.4s ease;"
-                 onmouseover="this.style.transform='scale(1.08)'"
-                 onmouseout="this.style.transform='scale(1)'" />
-          </div>
-        `;
-        }).join('')}
-      </div>
-    </div>
-  `;
-}
+      var { data: college, error } = await window.supabaseClient
+        .from('college_information')
+        .select('*')
+        .eq('slug', slug)
+        .maybeSingle();
 
-function renderProsConsUpdated(prosCons) {
-  if (!prosCons || prosCons.length === 0) return '';
-  
-  const pros = prosCons.filter(item => item.type === 'pro');
-  const cons = prosCons.filter(item => item.type === 'con');
+      if (error) throw error;
 
-  return `
-    <div style="margin-bottom: 32px;">
-      <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px;">
-        <div style="background: #fff; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); padding: 24px; border-radius: 16px; border-top: 4px solid #22c55e;">
-          <h3 style="color: #15803d; margin: 0 0 20px; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px;">
-            <div style="background: #dcfce7; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
-              <i class="fa-solid fa-check" style="color: #16a34a; font-size: 18px;"></i>
-            </div>
-            Pros
-          </h3>
-          <ul style="margin: 0; padding: 0; list-style: none;">
-            ${pros.map(item => `
-              <li style="margin-bottom: 12px; display: flex; gap: 10px; align-items: flex-start;">
-                <i class="fa-solid fa-circle-check" style="color: #22c55e; margin-top: 3px;"></i>
-                <span style="color: #334155; font-size: 15px; line-height: 1.5;">${item.text}</span>
-              </li>
-            `).join('')}
-          </ul>
-        </div>
-        <div style="background: #fff; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1); padding: 24px; border-radius: 16px; border-top: 4px solid #ef4444;">
-          <h3 style="color: #b91c1c; margin: 0 0 20px; font-size: 20px; font-weight: 700; display: flex; align-items: center; gap: 10px;">
-            <div style="background: #fee2e2; width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center;">
-              <i class="fa-solid fa-xmark" style="color: #dc2626; font-size: 18px;"></i>
-            </div>
-            Cons
-          </h3>
-          <ul style="margin: 0; padding: 0; list-style: none;">
-            ${cons.map(item => `
-              <li style="margin-bottom: 12px; display: flex; gap: 10px; align-items: flex-start;">
-                <i class="fa-solid fa-circle-xmark" style="color: #ef4444; margin-top: 3px;"></i>
-                <span style="color: #334155; font-size: 15px; line-height: 1.5;">${item.text}</span>
-              </li>
-            `).join('')}
-          </ul>
-        </div>
-      </div>
-    </div>
-  `;
-}
+      if (!college) {
+        container.innerHTML =
+          '<div class="ci-container"><div class="ci-state-box">' +
+          '  <div class="ci-state-icon"><i class="fa-solid fa-building-circle-xmark"></i></div>' +
+          '  <h2 class="ci-state-title">College Profile Not Found</h2>' +
+          '  <p class="ci-state-desc">This college record may not be published yet or the URL slug is invalid.</p>' +
+          '  <button type="button" class="ci-btn-primary" onclick="window.navigate(\'colleges\')"><i class="fa-solid fa-arrow-left"></i> Back to College Information</button>' +
+          '</div></div>';
+        return;
+      }
 
-function renderFinalVerdict() {
-  return `
-    <div style="background: linear-gradient(135deg, #1e3a8a 0%, #312e81 100%); border-radius: 16px; padding: 32px; color: #fff; box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); position: relative; overflow: hidden; margin-bottom: 40px;">
-      <div style="position: absolute; top: -20px; right: -20px; opacity: 0.1;">
-        <i class="fa-solid fa-scale-balanced" style="font-size: 150px;"></i>
-      </div>
-      <div style="position: relative; z-index: 1;">
-        <div style="display: inline-block; background: #fbbf24; color: #78350f; font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: 1px; padding: 6px 16px; border-radius: 20px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1);">
-          Best for Rank: Under AIR 100
-        </div>
-        <h2 style="font-size: 24px; font-weight: 700; margin: 0 0 24px; display: flex; align-items: center; gap: 12px;">
-          <i class="fa-solid fa-gavel"></i> Final Verdict
-        </h2>
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 24px;">
-          <div style="background: rgba(255,255,255,0.1); border-radius: 12px; padding: 20px; border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(4px);">
-            <h4 style="color: #a7f3d0; margin: 0 0 12px; font-size: 16px; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-thumbs-up"></i> Best For</h4>
-            <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #f1f5f9;">Students looking for top-tier clinical exposure, modern infrastructure, and excellent faculty guidance.</p>
-          </div>
-          <div style="background: rgba(255,255,255,0.1); border-radius: 12px; padding: 20px; border: 1px solid rgba(255,255,255,0.2); backdrop-filter: blur(4px);">
-            <h4 style="color: #fca5a5; margin: 0 0 12px; font-size: 16px; display: flex; align-items: center; gap: 8px;"><i class="fa-solid fa-thumbs-down"></i> Avoid If</h4>
-            <p style="margin: 0; font-size: 15px; line-height: 1.6; color: #f1f5f9;">You prefer a highly peaceful campus away from the city center, or if your rank is above AIR 5000.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  `;
-}
+      // Fetch dedicated college_cutoffs + related colleges in parallel
+      var [cutoffRes, relatedRes] = await Promise.all([
+        window.supabaseClient
+          .from('college_cutoffs')
+          .select('*')
+          .eq('college_id', college.id)
+          .order('academic_year', { ascending: true }),
+        window.supabaseClient
+          .from('college_information')
+          .select('id, college_name, short_name, slug, city, state, ownership, college_type, college_image, establishment_year')
+          .eq('publication_status', 'published')
+          .neq('id', college.id)
+          .limit(3)
+      ]);
 
-function renderCollegePage(college, fees, facilities, hospitalInfo, cutoffs, gallery, prosCons) {
-  const container = document.getElementById('college-content');
-  
-  container.style.maxWidth = '1200px';
-  container.style.margin = '0 auto';
-  
-  let html = renderCollegeHero(college);
-  
-  html += '<div style="padding: 0 16px;">';
-  html += renderAboutAndFees(college, fees);
-  html += renderFacilitiesAndHospital(facilities, hospitalInfo);
-  html += renderThreeCardsGrid(cutoffs);
-  html += renderGalleryGridUpdated(gallery);
-  html += renderProsConsUpdated(prosCons);
-  html += renderFinalVerdict();
-  html += '</div>';
-  
-  container.innerHTML = html;
-}
+      profileState.college = college;
+      profileState.cutoffs = cutoffRes.data || [];
+      profileState.related = relatedRes.data || [];
+      profileState.selectedQuota = 'All India Quota (15%)';
+      profileState.selectedCutoffCat = 'All';
+      profileState.selectedGalleryCat = 'All';
 
+      window.collegeDataCache[slug] = college;
+      updateSeoMetadata(college);
+      renderCollegeProfilePage(college, profileState.cutoffs, profileState.related);
+    } catch (err) {
+      console.error('[CollegeInfo] Profile load error:', err);
+      renderProfileError(err.message || 'Failed to load college profile.');
+    }
+  };
+
+  function renderProfileError(msg) {
+    var container = document.getElementById('college-content');
+    if (!container) return;
+    container.innerHTML =
+      '<div class="ci-container"><div class="ci-state-box">' +
+      '  <div class="ci-state-icon" style="background:#FEE2E2;color:#DC2626;"><i class="fa-solid fa-triangle-exclamation"></i></div>' +
+      '  <h2 class="ci-state-title">Unable to Load Profile</h2>' +
+      '  <p class="ci-state-desc">' + esc(msg) + '</p>' +
+      '  <button type="button" class="ci-btn-primary" onclick="window.navigate(\'colleges\')">Back to Directory</button>' +
+      '</div></div>';
+  }
+
+  function renderProfileSectionCard(secId, title, icon, innerHtml, collapsible) {
+    return (
+      '<section id="' + esc(secId) + '" class="ci-section-card">' +
+      '  <div class="ci-section-head">' +
+      '    <h2 class="ci-section-title"><span class="ci-section-icon"><i class="fa-solid ' + esc(icon) + '"></i></span>' + esc(title) + '</h2>' +
+      (collapsible ? '<button type="button" class="ci-collapse-btn" aria-expanded="true">Collapse</button>' : '') +
+      '  </div>' +
+      '  <div class="ci-section-body">' + innerHtml + '</div>' +
+      '</section>'
+    );
+  }
+
+  function renderContactSection(col) {
+    var cInfo = col.contact_information || {};
+    var phone = cInfo.phone || col.contact_number || '';
+    var genEmail = cInfo.general_email || col.email || '';
+    var admEmail = cInfo.admission_email || '';
+    var fullAddress = cInfo.address || [col.address, col.city, col.state, col.pincode, col.country].filter(Boolean).join(', ');
+    var mapsUrl = safeUrl(cInfo.maps_url) ||
+      (fullAddress ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(col.college_name + ' ' + fullAddress) : '');
+    var waMsg = encodeURIComponent('Hi DC NEET Counselling, I want guidance regarding ' + col.college_name + (col.city ? ', ' + col.city : '') + '.');
+    var waUrl = (safeUrl(cInfo.counselling_whatsapp_url) || DC_WHATSAPP_BASE) + '?text=' + waMsg;
+
+    return (
+      '<div class="ci-info-grid-2">' +
+      '  <div class="ci-subcard">' +
+      '    <div class="ci-subcard-title">Phone & Emails</div>' +
+      '    <div style="display:flex;flex-direction:column;gap:8px;font-size:14px;color:#0F172A;">' +
+      '      <div><strong>Phone:</strong> ' + (phone ? '<a href="tel:' + esc(phone) + '" style="color:#581C87;font-weight:700;">' + esc(phone) + '</a>' : '--') + '</div>' +
+      '      <div><strong>General Email:</strong> ' + (genEmail ? '<a href="mailto:' + esc(genEmail) + '" style="color:#581C87;">' + esc(genEmail) + '</a>' : '--') + '</div>' +
+      (admEmail ? '<div><strong>Admission Email:</strong> <a href="mailto:' + esc(admEmail) + '" style="color:#581C87;">' + esc(admEmail) + '</a></div>' : '') +
+      '    </div>' +
+      '  </div>' +
+      '  <div class="ci-subcard">' +
+      '    <div class="ci-subcard-title">Campus Address & Directions</div>' +
+      '    <div style="font-size:14px;color:#0F172A;line-height:1.55;margin-bottom:12px;">' + esc(fullAddress || '--') + '</div>' +
+      '    <div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+      (mapsUrl ? '<a href="' + esc(mapsUrl) + '" target="_blank" rel="noopener noreferrer" class="ci-btn-outline"><i class="fa-solid fa-map-location-dot"></i> Open in Google Maps</a>' : '') +
+      '      <a href="' + esc(waUrl) + '" target="_blank" rel="noopener noreferrer" class="ci-btn-whatsapp"><i class="fa-brands fa-whatsapp"></i> DC NEET Counselling Enquiry</a>' +
+      '    </div>' +
+      '  </div>' +
+      '</div>'
+    );
+  }
+
+  function renderRelatedColleges(related) {
+    if (!related || !related.length) return '';
+    return (
+      '<div class="ci-grid" style="margin-top:4px;">' +
+      related.map(renderDirectoryCard).join('') +
+      '</div>'
+    );
+  }
+
+  function renderCollegeProfilePage(col, cutoffs, related) {
+    var container = document.getElementById('college-content');
+    if (!container) return;
+
+    var imgSrc = safeUrl(col.college_image) || PLACEHOLDER_SVG;
+    var locationText = [col.city, col.state].filter(Boolean).join(', ') || '--';
+    var recList = Array.isArray(col.recognition) ? col.recognition : [];
+    var recText = recList.length ? recList.map(function (r) { return typeof r === 'string' ? r : (r.name || r.body || ''); }).filter(Boolean).join(', ') : '--';
+    var intakeVal = col.mbbs_annual_intake || (col.seat_information && col.seat_information.total_seats) || '--';
+    var nirfRank = col.ranking_information && col.ranking_information.nirf_rank ? '#' + col.ranking_information.nirf_rank : '--';
+    var nirfYear = col.ranking_information && col.ranking_information.nirf_year ? col.ranking_information.nirf_year : '';
+
+    var waMsg = encodeURIComponent('Hi DC NEET Counselling, I need counselling guidance for ' + col.college_name + '.');
+    var waUrl = DC_WHATSAPP_BASE + '?text=' + waMsg;
+
+    // Build sections dynamically — hide unavailable sections automatically (Part 22 reusability)
+    var sectionDefs = [];
+    if (hasData(col.description)) {
+      sectionDefs.push({
+        id: 'sec-overview', nav: 'Overview', title: 'College Overview', icon: 'fa-circle-info',
+        html: '<p style="margin:0;color:#334155;font-size:15px;line-height:1.78;white-space:pre-line;">' + esc(col.description) + '</p>'
+      });
+    }
+    if (hasData(col.courses_information) || hasData(col.specializations)) {
+      sectionDefs.push({
+        id: 'sec-courses', nav: 'Courses', title: 'Courses & Specializations', icon: 'fa-book-medical',
+        html: C().renderCoursesAndSpecializations(col.courses_information, col.specializations)
+      });
+    }
+    if (hasData(col.fees_information)) {
+      sectionDefs.push({
+        id: 'sec-fees', nav: 'Fees', title: 'Fee Structure', icon: 'fa-indian-rupee-sign',
+        html: C().renderFeeTable(col.fees_information)
+      });
+    }
+    if (hasData(cutoffs) || hasData(col.cutoff_information)) {
+      sectionDefs.push({
+        id: 'sec-cutoff', nav: 'Cutoff', title: 'NEET UG Final Cutoff (Final Closing AIR)', icon: 'fa-chart-line',
+        html: C().renderCutoffComparison(cutoffs.length ? cutoffs : col.cutoff_information, profileState.selectedQuota, profileState.selectedCutoffCat)
+      });
+    }
+    if (hasData(col.seat_information)) {
+      sectionDefs.push({
+        id: 'sec-seats', nav: 'Seats', title: 'Seat Information', icon: 'fa-chair',
+        html: C().renderSeatMatrixTable(col.seat_information)
+      });
+    }
+    if (hasData(col.admission_information) || hasData(col.eligibility)) {
+      sectionDefs.push({
+        id: 'sec-admission', nav: 'Admission', title: 'Admission Process & Eligibility', icon: 'fa-clipboard-check',
+        html: C().renderAdmissionProcess(col.admission_information, col.eligibility)
+      });
+    }
+    if (hasData(col.infrastructure_information) || hasData(col.hostel_information) || hasData(col.campus_facilities)) {
+      sectionDefs.push({
+        id: 'sec-infrastructure', nav: 'Infrastructure', title: 'Campus, Hostels & Infrastructure', icon: 'fa-building',
+        html: C().renderInfrastructureAndHostel(col.infrastructure_information, col.hostel_information, col.campus_facilities)
+      });
+    }
+    if (hasData(col.hospital_information)) {
+      sectionDefs.push({
+        id: 'sec-hospital', nav: 'Hospital', title: 'Associated Hospital & Clinical Exposure', icon: 'fa-hospital',
+        html: C().renderHospitalCards(col.hospital_information)
+      });
+    }
+    if (hasData(col.placement_data)) {
+      sectionDefs.push({
+        id: 'sec-placements', nav: 'Placements', title: 'Placement & Career Information', icon: 'fa-briefcase-medical',
+        html: C().renderPlacementSection(col.placement_data)
+      });
+    }
+    if (hasData(col.ranking_information) || hasData(col.reviews_information)) {
+      sectionDefs.push({
+        id: 'sec-reviews', nav: 'Reviews', title: 'Rankings & Student Feedback Ratings', icon: 'fa-star',
+        html:
+          (hasData(col.ranking_information) ? '<div style="margin-bottom:18px;">' + C().renderRankingCards(col.ranking_information, col.recognition) + '</div>' : '') +
+          C().renderReviewRatings(col.reviews_information)
+      });
+    }
+    if (hasData(col.scholarship_information)) {
+      sectionDefs.push({
+        id: 'sec-scholarships', nav: 'Scholarships', title: 'Scholarships', icon: 'fa-graduation-cap',
+        html:
+          '<div class="ci-info-grid-2">' +
+          C().asArray(col.scholarship_information).map(function (s) {
+            return (
+              '<div class="ci-subcard">' +
+              '  <div class="ci-subcard-title">' + C().formatVal(s.provider || 'Scholarship') + '</div>' +
+              '  <div class="ci-subcard-val" style="margin-bottom:8px;">' + C().formatVal(s.name || s.title) + '</div>' +
+              (s.category ? '<div style="font-size:12.5px;color:#475569;margin-bottom:4px;"><strong>Category:</strong> ' + esc(s.category) + '</div>' : '') +
+              (s.eligibility ? '<div style="font-size:12.5px;color:#475569;margin-bottom:4px;"><strong>Eligibility:</strong> ' + esc(s.eligibility) + '</div>' : '') +
+              (s.benefits || s.amount ? '<div style="font-size:12.5px;color:#581C87;font-weight:600;margin-bottom:4px;"><strong>Benefits:</strong> ' + esc(s.benefits || s.amount) + '</div>' : '') +
+              (s.application_process ? '<div style="font-size:12.5px;color:#475569;"><strong>How to Apply:</strong> ' + esc(s.application_process) + '</div>' : '') +
+              '</div>'
+            );
+          }).join('') +
+          '</div>'
+      });
+    }
+    if (hasData(col.faculty_information)) {
+      sectionDefs.push({
+        id: 'sec-faculty', nav: 'Faculty', title: 'Faculty & Departments', icon: 'fa-chalkboard-user',
+        html: C().renderFacultyAndDepartments(col.faculty_information)
+      });
+    }
+    // Always include Gallery section (with empty state ready for admin upload) & Pros/Cons if present
+    sectionDefs.push({
+      id: 'sec-gallery', nav: 'Gallery', title: 'College Gallery', icon: 'fa-images',
+      html: C().renderGallerySection(col.gallery_information, profileState.selectedGalleryCat)
+    });
+    if (hasData(col.pros_cons)) {
+      sectionDefs.push({
+        id: 'sec-pros-cons', nav: 'Pros & Cons', title: 'Advantages & Considerations', icon: 'fa-scale-balanced',
+        html: C().renderProsCons(col.pros_cons)
+      });
+    }
+    if (hasData(col.faq_information)) {
+      sectionDefs.push({
+        id: 'sec-faqs', nav: 'FAQs', title: 'Frequently Asked Questions', icon: 'fa-circle-question',
+        html: C().renderFaqAccordion(col.faq_information)
+      });
+    }
+    if (hasData(col.contact_information) || col.contact_number || col.email || col.address) {
+      sectionDefs.push({
+        id: 'sec-contact', nav: 'Contact', title: 'Contact Information', icon: 'fa-phone',
+        html: renderContactSection(col)
+      });
+    }
+    if (hasData(col.source_information) || col.verification_status) {
+      sectionDefs.push({
+        id: 'sec-sources', nav: 'Verification', title: 'Sources & Verification Status', icon: 'fa-shield-check',
+        html: C().renderSourceVerificationLabels(col.source_information, col.verification_status, col.last_verified_at || col.updated_at)
+      });
+    }
+    if (related && related.length) {
+      sectionDefs.push({
+        id: 'sec-related', nav: 'Related', title: 'Related Colleges', icon: 'fa-building-columns',
+        html: renderRelatedColleges(related)
+      });
+    }
+
+    var ownershipLabel = (col.ownership && col.college_type)
+      ? col.ownership + ' ' + col.college_type + ' College'
+      : (col.ownership || col.college_type || 'Medical College');
+
+    var html =
+      '<div class="ci-container">' +
+      '  <div class="ci-breadcrumb">' +
+      '    <nav class="ci-breadcrumbs" aria-label="Breadcrumb">' +
+      '      <a href="javascript:void(0)" onclick="window.navigate(\'home\');">Home</a>' +
+      '      <span>/</span>' +
+      '      <a href="javascript:void(0)" onclick="window.navigate(\'colleges\');">College Information</a>' +
+      '      <span>/</span>' +
+      '      <span style="color:#0F172A;font-weight:600;">' + esc(col.college_name) + '</span>' +
+      '    </nav>' +
+      (dirState.isAdmin
+        ? '<button type="button" class="ci-btn-outline" id="ciProfileEditBtn"><i class="fa-solid fa-pen"></i> Edit College Profile</button>'
+        : '') +
+      '  </div>' +
+      '  <div class="ci-profile-header">' +
+      '    <div class="ci-profile-header-grid">' +
+      '      <div class="ci-profile-image-wrap">' +
+      '        <img src="' + esc(imgSrc) + '" alt="' + esc(col.college_name) + ', ' + esc(locationText) + ' campus view" onerror="this.onerror=null;this.src=\'' + PLACEHOLDER_SVG + '\';" />' +
+      '      </div>' +
+      '      <div class="ci-profile-header-body">' +
+      '        <div class="ci-profile-badges">' +
+      '          <span class="ci-pill ci-pill-govt"><i class="fa-solid fa-landmark"></i> ' + esc(ownershipLabel) + '</span>' +
+      (col.short_name ? '<span class="ci-pill ci-pill-purple">' + esc(col.short_name) + '</span>' : '') +
+      '          ' + C().statusBadge(col.verification_status) +
+      '        </div>' +
+      '        <h1 class="ci-profile-title">' + esc(col.college_name) + (col.city ? ', ' + esc(col.city) : '') + '</h1>' +
+      (col.description ? '<p class="ci-hero-overview-snippet">' + esc(col.description) + '</p>' : '') +
+      '        <div class="ci-profile-meta-grid">' +
+      '          <div class="ci-meta-item"><div class="ci-meta-icon"><i class="fa-solid fa-location-dot"></i></div><div><div class="ci-meta-label">Location</div><div class="ci-meta-value">' + esc(locationText) + '</div></div></div>' +
+      '          <div class="ci-meta-item"><div class="ci-meta-icon"><i class="fa-solid fa-calendar-days"></i></div><div><div class="ci-meta-label">Established Year</div><div class="ci-meta-value">' + (col.establishment_year ? esc(col.establishment_year) : '--') + '</div></div></div>' +
+      '          <div class="ci-meta-item"><div class="ci-meta-icon"><i class="fa-solid fa-university"></i></div><div><div class="ci-meta-label">University</div><div class="ci-meta-value">' + C().formatVal(col.affiliated_university) + '</div></div></div>' +
+      '          <div class="ci-meta-item"><div class="ci-meta-icon"><i class="fa-solid fa-certificate"></i></div><div><div class="ci-meta-label">Recognition</div><div class="ci-meta-value">' + esc(recText) + '</div></div></div>' +
+      '        </div>' +
+      '        <div class="ci-hero-actions">' +
+      '          <a href="' + esc(waUrl) + '" target="_blank" rel="noopener noreferrer" class="ci-btn-whatsapp"><i class="fa-brands fa-whatsapp"></i> Counselling Enquiry</a>' +
+      '          <button type="button" id="ciShareProfileBtn" class="ci-btn-outline"><i class="fa-solid fa-share-nodes"></i> Share Profile</button>' +
+      '        </div>' +
+      '      </div>' +
+      '    </div>' +
+      '  </div>' +
+      '  <div class="ci-quick-stats">' +
+      '    <div class="ci-quick-stat"><div class="ci-quick-stat-icon"><i class="fa-solid fa-chair"></i></div><div><div class="ci-quick-stat-label">MBBS Annual Intake</div><div class="ci-quick-stat-value">' + esc(intakeVal) + '</div></div></div>' +
+      '    <div class="ci-quick-stat accent"><div class="ci-quick-stat-icon"><i class="fa-solid fa-ranking-star"></i></div><div><div class="ci-quick-stat-label">NIRF Medical ' + (nirfYear ? '(' + esc(nirfYear) + ')' : '') + '</div><div class="ci-quick-stat-value">' + esc(nirfRank) + '</div></div></div>' +
+      '    <div class="ci-quick-stat"><div class="ci-quick-stat-icon"><i class="fa-solid fa-clock"></i></div><div><div class="ci-quick-stat-label">MBBS Duration</div><div class="ci-quick-stat-value" style="font-size:13.5px;">' + C().formatVal(col.mbbs_duration) + '</div></div></div>' +
+      '    <div class="ci-quick-stat accent"><div class="ci-quick-stat-icon"><i class="fa-solid fa-file-pen"></i></div><div><div class="ci-quick-stat-label">Admission Exam</div><div class="ci-quick-stat-value">' + C().formatVal(col.admission_exam) + '</div></div></div>' +
+      '  </div>' +
+      '  <div class="ci-sticky-nav-wrap">' +
+      '    <nav class="ci-sticky-nav" aria-label="College Profile Sections">' +
+      sectionDefs.map(function (s, idx) {
+        return '<button type="button" class="ci-nav-tab' + (idx === 0 ? ' active' : '') + '" data-target="' + esc(s.id) + '">' + esc(s.nav) + '</button>';
+      }).join('') +
+      '    </nav>' +
+      '  </div>' +
+      '  <div class="ci-sections-stack">' +
+      sectionDefs.map(function (s) {
+        return renderProfileSectionCard(s.id, s.title, s.icon, s.html, true);
+      }).join('') +
+      '  </div>' +
+      '</div>';
+
+    container.innerHTML = html;
+    bindProfileInteractions(col);
+  }
+
+  function bindProfileInteractions(col) {
+    var container = document.getElementById('college-content');
+    if (!container) return;
+
+    // Sticky nav smooth scroll
+    var navTabs = container.querySelectorAll('.ci-nav-tab');
+    navTabs.forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        navTabs.forEach(function (t) { t.classList.remove('active'); });
+        tab.classList.add('active');
+        var sec = document.getElementById(tab.getAttribute('data-target'));
+        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
+
+    // Expand / Collapse sections
+    container.querySelectorAll('.ci-collapse-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var card = btn.closest('.ci-section-card');
+        if (!card) return;
+        var collapsed = card.classList.toggle('collapsed');
+        btn.textContent = collapsed ? 'Expand' : 'Collapse';
+        btn.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      });
+    });
+
+    // Share Profile button
+    var shareBtn = document.getElementById('ciShareProfileBtn');
+    if (shareBtn) {
+      shareBtn.addEventListener('click', async function () {
+        var shareUrl = window.location.href;
+        if (navigator.share) {
+          try {
+            await navigator.share({ title: col.college_name, url: shareUrl });
+            return;
+          } catch (e) { /* user cancelled */ }
+        }
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          await navigator.clipboard.writeText(shareUrl);
+          shareBtn.innerHTML = '<i class="fa-solid fa-check"></i> Link Copied';
+          setTimeout(function () {
+            shareBtn.innerHTML = '<i class="fa-solid fa-share-nodes"></i> Share Profile';
+          }, 2000);
+        }
+      });
+    }
+
+    // Bind Cutoff Quota & Category events
+    function bindCutoffControls() {
+      var cutoffSection = container.querySelector('#sec-cutoff .ci-section-body');
+      if (!cutoffSection) return;
+      cutoffSection.querySelectorAll('.ci-quota-tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          profileState.selectedQuota = btn.getAttribute('data-quota');
+          cutoffSection.innerHTML = C().renderCutoffComparison(
+            profileState.cutoffs.length ? profileState.cutoffs : col.cutoff_information,
+            profileState.selectedQuota,
+            profileState.selectedCutoffCat
+          );
+          bindCutoffControls();
+        });
+      });
+      var catSel = cutoffSection.querySelector('#ciCutoffCatSelect');
+      if (catSel) {
+        catSel.addEventListener('change', function (e) {
+          profileState.selectedCutoffCat = e.target.value;
+          cutoffSection.innerHTML = C().renderCutoffComparison(
+            profileState.cutoffs.length ? profileState.cutoffs : col.cutoff_information,
+            profileState.selectedQuota,
+            profileState.selectedCutoffCat
+          );
+          bindCutoffControls();
+        });
+      }
+    }
+    bindCutoffControls();
+
+    // Gallery category tabs & lightbox
+    function bindGalleryControls() {
+      var galSection = container.querySelector('#sec-gallery .ci-section-body');
+      if (!galSection) return;
+      galSection.querySelectorAll('.ci-gallery-tab').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          profileState.selectedGalleryCat = btn.getAttribute('data-gallery-cat');
+          galSection.innerHTML = C().renderGallerySection(col.gallery_information, profileState.selectedGalleryCat);
+          bindGalleryControls();
+        });
+      });
+      galSection.querySelectorAll('.ci-gallery-item[data-lightbox-src]').forEach(function (item) {
+        item.addEventListener('click', function () {
+          window.openGalleryLightbox(item.getAttribute('data-lightbox-src'));
+        });
+      });
+    }
+    bindGalleryControls();
+
+    // FAQ accordion toggles
+    container.querySelectorAll('.ci-faq-q').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var item = btn.closest('.ci-faq-item');
+        if (item) item.classList.toggle('open');
+      });
+    });
+
+    // Related college card clicks
+    container.querySelectorAll('#sec-related .ci-view-details-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var slug = btn.getAttribute('data-slug');
+        if (slug) window.navigate('college/' + slug);
+      });
+    });
+
+    // Admin edit button
+    var editBtn = document.getElementById('ciProfileEditBtn');
+    if (editBtn) {
+      editBtn.addEventListener('click', function () { openAdminCollegeModal(col.id); });
+    }
+  }
+
+  // ─── Admin Modal (Quick Add/Edit) ────────────────────────────────────────────
+  function slugify(text) {
+    return String(text || '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+
+  async function openAdminCollegeModal(collegeId) {
+    var isAdmin = await checkAdminStatus(true);
+    if (!isAdmin) {
+      alert('Admin privileges are required to manage college records.');
+      return;
+    }
+
+    var existing = null;
+    if (collegeId) {
+      var { data } = await window.supabaseClient.from('college_information').select('*').eq('id', collegeId).maybeSingle();
+      existing = data || null;
+    }
+
+    var oldModal = document.getElementById('ciAdminModalBackdrop');
+    if (oldModal) oldModal.remove();
+
+    var backdrop = document.createElement('div');
+    backdrop.id = 'ciAdminModalBackdrop';
+    backdrop.className = 'ci-modal-backdrop';
+    backdrop.innerHTML =
+      '<div class="ci-modal" role="dialog" aria-modal="true" aria-labelledby="ciModalTitle">' +
+      '  <div class="ci-modal-header">' +
+      '    <h2 id="ciModalTitle" style="margin:0;font-size:18px;font-weight:700;color:#3B0764;">' + (existing ? 'Edit College Record' : 'Add New College') + '</h2>' +
+      '    <button type="button" id="ciModalCloseBtn" style="border:none;background:none;font-size:22px;cursor:pointer;color:#64748B;">&times;</button>' +
+      '  </div>' +
+      '  <form id="ciAdminCollegeForm" class="ci-modal-body">' +
+      '    <div class="ci-form-grid">' +
+      '      <div class="ci-form-group full"><label>College Name *</label><input type="text" id="f_college_name" class="ci-input ci-input-plain" required value="' + esc(existing ? existing.college_name : '') + '" /></div>' +
+      '      <div class="ci-form-group"><label>Short Name</label><input type="text" id="f_short_name" class="ci-input ci-input-plain" value="' + esc(existing ? existing.short_name : '') + '" /></div>' +
+      '      <div class="ci-form-group"><label>Slug *</label><input type="text" id="f_slug" class="ci-input ci-input-plain" required value="' + esc(existing ? existing.slug : '') + '" /></div>' +
+      '      <div class="ci-form-group"><label>College Type</label><select id="f_college_type" class="ci-select"><option value="">Select</option>' +
+      COLLEGE_TYPES.map(function (t) { return '<option value="' + t + '"' + (existing && existing.college_type === t ? ' selected' : '') + '>' + t + '</option>'; }).join('') +
+      '      </select></div>' +
+      '      <div class="ci-form-group"><label>Ownership</label><select id="f_ownership" class="ci-select"><option value="">Select</option>' +
+      OWNERSHIP_OPTIONS.map(function (o) { return '<option value="' + o + '"' + (existing && existing.ownership === o ? ' selected' : '') + '>' + o + '</option>'; }).join('') +
+      '      </select></div>' +
+      '      <div class="ci-form-group"><label>Establishment Year</label><input type="number" id="f_establishment_year" class="ci-input ci-input-plain" value="' + esc(existing && existing.establishment_year ? existing.establishment_year : '') + '" /></div>' +
+      '      <div class="ci-form-group"><label>MBBS Annual Intake</label><input type="number" id="f_mbbs_annual_intake" class="ci-input ci-input-plain" value="' + esc(existing && existing.mbbs_annual_intake ? existing.mbbs_annual_intake : '') + '" /></div>' +
+      '      <div class="ci-form-group"><label>Affiliated University</label><input type="text" id="f_affiliated_university" class="ci-input ci-input-plain" value="' + esc(existing ? existing.affiliated_university : '') + '" /></div>' +
+      '      <div class="ci-form-group"><label>City</label><input type="text" id="f_city" class="ci-input ci-input-plain" value="' + esc(existing ? existing.city : '') + '" /></div>' +
+      '      <div class="ci-form-group"><label>State</label><select id="f_state" class="ci-select"><option value="">Select State</option>' +
+      INDIAN_STATES.map(function (st) { return '<option value="' + esc(st) + '"' + (existing && existing.state === st ? ' selected' : '') + '>' + esc(st) + '</option>'; }).join('') +
+      '      </select></div>' +
+      '      <div class="ci-form-group"><label>Publication Status</label><select id="f_publication_status" class="ci-select">' +
+      '        <option value="draft"' + (!existing || existing.publication_status === 'draft' ? ' selected' : '') + '>Draft</option>' +
+      '        <option value="published"' + (existing && existing.publication_status === 'published' ? ' selected' : '') + '>Published</option>' +
+      '        <option value="archived"' + (existing && existing.publication_status === 'archived' ? ' selected' : '') + '>Archived</option>' +
+      '      </select></div>' +
+      '      <div class="ci-form-group"><label>Verification Status</label><select id="f_verification_status" class="ci-select">' +
+      '        <option value="unverified"' + (!existing || existing.verification_status === 'unverified' ? ' selected' : '') + '>Unverified</option>' +
+      '        <option value="pending_review"' + (existing && existing.verification_status === 'pending_review' ? ' selected' : '') + '>Pending Verification</option>' +
+      '        <option value="verified"' + (existing && existing.verification_status === 'verified' ? ' selected' : '') + '>Verified</option>' +
+      '      </select></div>' +
+      '      <div class="ci-form-group full"><label>College Image URL (or upload)</label><div style="display:flex;gap:8px;"><input type="text" id="f_college_image" class="ci-input ci-input-plain" style="flex:1;" value="' + esc(existing ? existing.college_image : '') + '" /><input type="file" id="f_college_image_file" accept="image/*" style="max-width:200px;font-size:12px;" /></div></div>' +
+      '      <div class="ci-form-group full"><label>Overview</label><textarea id="f_description" class="ci-textarea">' + esc(existing ? existing.description : '') + '</textarea></div>' +
+      '    </div>' +
+      '  </form>' +
+      '  <div class="ci-modal-footer">' +
+      '    <button type="button" class="ci-btn-outline" id="ciModalCancelBtn">Cancel</button>' +
+      '    <button type="submit" form="ciAdminCollegeForm" class="ci-btn-primary" id="ciModalSaveBtn"><i class="fa-solid fa-floppy-disk"></i> Save College</button>' +
+      '  </div>' +
+      '</div>';
+
+    document.body.appendChild(backdrop);
+
+    var nameInp = document.getElementById('f_college_name');
+    var slugInp = document.getElementById('f_slug');
+    if (nameInp && slugInp && !existing) {
+      nameInp.addEventListener('input', function () { slugInp.value = slugify(nameInp.value); });
+    }
+
+    var fileInp = document.getElementById('f_college_image_file');
+    if (fileInp) {
+      fileInp.addEventListener('change', async function () {
+        var file = fileInp.files[0];
+        var slugVal = slugify(slugInp.value || nameInp.value);
+        if (!file || !slugVal) return;
+        if (window.CollegeMediaUpload) {
+          var res = await window.CollegeMediaUpload.uploadHeroImage(slugVal, file, { skipDbUpdate: true });
+          if (res.error) alert('Upload error: ' + res.error);
+          else if (res.publicUrl) document.getElementById('f_college_image').value = res.publicUrl;
+        }
+      });
+    }
+
+    function closeModal() { backdrop.remove(); }
+    document.getElementById('ciModalCloseBtn').addEventListener('click', closeModal);
+    document.getElementById('ciModalCancelBtn').addEventListener('click', closeModal);
+
+    document.getElementById('ciAdminCollegeForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var saveBtn = document.getElementById('ciModalSaveBtn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = 'Saving...';
+
+      var yr = document.getElementById('f_establishment_year').value;
+      var intake = document.getElementById('f_mbbs_annual_intake').value;
+      var payload = {
+        college_name: document.getElementById('f_college_name').value.trim(),
+        short_name: document.getElementById('f_short_name').value.trim() || null,
+        slug: slugify(document.getElementById('f_slug').value),
+        college_type: document.getElementById('f_college_type').value || null,
+        ownership: document.getElementById('f_ownership').value || null,
+        establishment_year: yr ? parseInt(yr, 10) : null,
+        mbbs_annual_intake: intake ? parseInt(intake, 10) : null,
+        affiliated_university: document.getElementById('f_affiliated_university').value.trim() || null,
+        city: document.getElementById('f_city').value.trim() || null,
+        state: document.getElementById('f_state').value || null,
+        publication_status: document.getElementById('f_publication_status').value,
+        verification_status: document.getElementById('f_verification_status').value,
+        college_image: document.getElementById('f_college_image').value.trim() || null,
+        description: document.getElementById('f_description').value.trim() || null
+      };
+
+      try {
+        var opError;
+        if (existing && existing.id) {
+          opError = (await window.supabaseClient.from('college_information').update(payload).eq('id', existing.id)).error;
+        } else {
+          opError = (await window.supabaseClient.from('college_information').insert([payload])).error;
+        }
+        if (opError) throw opError;
+        delete window.collegeDataCache[payload.slug];
+        closeModal();
+        if (window.location.hash.startsWith('#college/') || window.location.pathname.startsWith('/colleges/')) {
+          window.loadCollegeData(payload.slug);
+        } else {
+          fetchDirectoryColleges();
+        }
+      } catch (err) {
+        alert('Error saving college: ' + (err.message || 'Unknown error'));
+        saveBtn.disabled = false;
+        saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save College';
+      }
+    });
+  }
+
+  async function deleteCollegeRecord(id, name) {
+    var isAdmin = await checkAdminStatus(true);
+    if (!isAdmin) return;
+    if (!window.confirm('Delete "' + (name || 'this college') + '" permanently?')) return;
+    var { error } = await window.supabaseClient.from('college_information').delete().eq('id', id);
+    if (error) { alert('Delete failed: ' + error.message); return; }
+    fetchDirectoryColleges();
+  }
+})();

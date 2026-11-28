@@ -22,6 +22,14 @@
       "destination": "/backend/app.js"
     },
     {
+      "source": "/colleges",
+      "destination": "/frontend/web/index.html"
+    },
+    {
+      "source": "/colleges/(.*)",
+      "destination": "/frontend/web/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/frontend/web/$1"
     }
