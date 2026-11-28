@@ -1869,6 +1869,15 @@ body.route-preference-maker #cursor-glow,
   animation: pmModalFadeIn 0.2s ease-out !important;
 }
 
+.pm-modal > form {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  margin: 0 !important;
+}
+
 @keyframes pmModalFadeIn {
   from {
     opacity: 0;
@@ -1918,7 +1927,8 @@ body.route-preference-maker #cursor-glow,
 
 .pm-modal-body {
   padding: 22px 24px !important;
-  max-height: calc(90vh - 140px) !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
   overflow-y: auto !important;
 }
 
@@ -1958,6 +1968,23 @@ body.route-preference-maker #cursor-glow,
   justify-content: flex-end !important;
   gap: 12px !important;
   flex-shrink: 0 !important;
+}
+
+.pm-modal .pm-btn-purple {
+  background: #581C87 !important;
+  color: #FFFFFF !important;
+  border: none !important;
+}
+
+.pm-modal .pm-btn-purple:hover {
+  background: #4C1D95 !important;
+  color: #FFFFFF !important;
+}
+
+.pm-modal .pm-btn-outline {
+  background: #FFFFFF !important;
+  color: #334155 !important;
+  border: 1px solid #CBD5E1 !important;
 }
 
 /* Responsive Breakpoints */
@@ -2432,7 +2459,8 @@ body.route-preference-maker #cursor-glow,
 
   .pm-modal-body {
     padding: 14px 14px !important;
-    max-height: calc(94vh - 120px) !important;
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
   }
 
   .pm-modal-footer {
@@ -2494,26 +2522,45 @@ body.route-preference-maker #cursor-glow,
   }
 
   .pm-wizard-footer {
-    padding: 12px 14px !important;
+    padding: 10px 14px !important;
     flex-direction: column !important;
+    gap: 8px !important;
+    flex-shrink: 0 !important;
+  }
+
+  .pm-wizard-footer-nav,
+  .pm-wizard-footer-actions {
+    width: 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
     gap: 8px !important;
   }
 
-  .pm-wizard-footer>div {
-    width: 100% !important;
-    display: flex !important;
-    gap: 8px !important;
+  .pm-wiz-cancel-desktop {
+    display: none !important;
+  }
+
+  .pm-wiz-cancel-mobile {
+    display: inline-flex !important;
   }
 
   .pm-wizard-footer .pm-btn {
-    flex: 1 !important;
-    height: 42px !important;
+    flex: 1 1 0% !important;
+    height: 38px !important;
     justify-content: center !important;
+    font-size: 13px !important;
   }
 
   #pmWizFinalActions {
+    flex: 1 1 100% !important;
     width: 100% !important;
     flex-direction: column !important;
+    gap: 8px !important;
+  }
+
+  #pmWizFinalActions .pm-btn {
+    width: 100% !important;
+    flex: none !important;
   }
 
   .pm-wizard-metrics {
@@ -2985,12 +3032,37 @@ body.route-preference-maker #cursor-glow,
   transform: translateY(-1px);
 }
 
-/* Wizard Modal Sizing */
+/* Wizard Modal Sizing & Header */
 .pm-wizard-modal {
   max-width: 880px !important;
   width: 95% !important;
   border-radius: 16px !important;
   overflow: hidden !important;
+}
+
+#pmAutoGenerateWizardModal .pm-modal-header {
+  background: linear-gradient(135deg, #4C1D95, #7B2FF7) !important;
+  border-bottom: none !important;
+  color: #FFFFFF !important;
+}
+
+#pmAutoGenerateWizardModal .pm-modal-title {
+  color: #FFFFFF !important;
+}
+
+#pmAutoGenerateWizardModal .pm-modal-close {
+  color: #FFFFFF !important;
+}
+
+.pm-wizard-footer-nav,
+.pm-wizard-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.pm-wiz-cancel-mobile {
+  display: none;
 }
 
 /* Stepper Progress Bar */
@@ -3002,6 +3074,7 @@ body.route-preference-maker #cursor-glow,
   background: #F8FAFC;
   border-bottom: 1px solid #E2E8F0;
   position: relative;
+  flex-shrink: 0 !important;
 }
 
 .pm-wizard-step {
@@ -3169,6 +3242,7 @@ body.route-preference-maker #cursor-glow,
   border-top: 1px solid #E2E8F0;
   flex-wrap: wrap;
   gap: 12px;
+  flex-shrink: 0 !important;
 }
 
 /* Responsive adjustments */

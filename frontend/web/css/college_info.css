@@ -1692,3 +1692,43 @@ body.route-college-detail .blobs-bg {
   border: 0;
   display: block;
 }
+
+/* ─── Golden Shiny Borders for College Info Cards & Boxes ──────────────────── */
+#section-colleges .ci-hero-card,
+#section-colleges .ci-toolbar,
+#section-colleges .ci-card,
+#section-colleges .ci-state-box,
+#section-college-detail .ci-profile-header,
+#section-college-detail .ci-profile-image-wrap,
+#section-college-detail .ci-quick-stat,
+#section-college-detail .ci-sticky-nav-wrap,
+#section-college-detail .ci-tab-panel,
+#section-college-detail .ci-section-card,
+#section-college-detail .ci-subcard,
+#section-college-detail .ci-course-card,
+#section-college-detail .ci-step-card,
+#section-college-detail .ci-chart-card,
+#section-college-detail .ci-table-wrap,
+#section-college-detail .ci-faq-item,
+#section-college-detail .ci-doc-list li,
+#section-college-detail .ci-gallery-item,
+#section-college-detail .ci-map-wrap {
+  border: 1.5px solid rgba(250, 204, 21, 0.72) !important;
+  box-shadow:
+    0 0 14px rgba(250, 204, 21, 0.16),
+    0 4px 14px rgba(15, 23, 42, 0.05),
+    inset 0 1px 0 rgba(255, 250, 210, 0.75);
+}
+
+#section-colleges .ci-card:hover,
+#section-college-detail .ci-course-card:hover,
+#section-college-detail .ci-subcard:hover,
+#section-college-detail .ci-quick-stat:hover,
+#section-college-detail .ci-step-card:hover,
+#section-college-detail .ci-gallery-item:hover {
+  border-color: #F59E0B !important;
+  box-shadow:
+    0 0 22px rgba(250, 204, 21, 0.34),
+    0 10px 24px rgba(88, 28, 135, 0.1),
+    inset 0 1px 0 rgba(255, 252, 220, 0.9);
+}

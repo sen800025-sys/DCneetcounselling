@@ -1387,7 +1387,7 @@ window.handleEmailLogin = async function (e) {
 
     if (btn) {
         btn.disabled = true;
-        btn.innerText = isSignUp ? 'Creating…' : 'Signing In…';
+        btn.innerHTML = '<span class="auth-btn-spinner" aria-hidden="true"></span><span>' + (isSignUp ? 'Creating…' : 'Signing In…') + '</span>';
     }
 
     if (!window.supabaseClient) {
@@ -1400,7 +1400,7 @@ window.handleEmailLogin = async function (e) {
         alert('Error: Could not connect to Supabase backend! Please ensure your internet connection allows script loading from https://cdn.jsdelivr.net .');
         if (btn) {
             btn.disabled = false;
-            btn.innerText = isSignUp ? 'Sign Up' : 'Sign In';
+            btn.innerHTML = (isSignUp ? 'Sign Up' : 'Sign In') + ' <span aria-hidden="true">&#8250;</span>';
         }
         return false;
     }
@@ -1478,7 +1478,7 @@ window.handleEmailLogin = async function (e) {
     } finally {
         if (btn) {
             btn.disabled = false;
-            btn.innerText = isSignUp ? 'Sign Up' : 'Sign In';
+            btn.innerHTML = (isSignUp ? 'Sign Up' : 'Sign In') + ' <span aria-hidden="true">&#8250;</span>';
         }
     }
     return false;

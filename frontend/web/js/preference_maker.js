@@ -587,10 +587,10 @@
   // LocalStorage & Session Cache Helpers
   function saveUserDetailsToCache() {
     try {
-      if (state.userMobile && state.userDetails && window._authUser) {
+      if (state.userDetails) {
         localStorage.setItem("pm_user_details", JSON.stringify({
-          userId: window._authUser.id,
-          mobile: state.userMobile,
+          userId: window._authUser?.id || null,
+          mobile: state.userMobile || state.userDetails.mobile || "",
           userDetails: state.userDetails
         }));
       }
@@ -599,11 +599,46 @@
     }
   }
 
+  function loadUserDetailsFromCache() {
+    try {
+      const raw = localStorage.getItem("pm_user_details");
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.userDetails) {
+        return parsed;
+      }
+    } catch (e) {
+      console.warn("Failed to read cached user details:", e);
+    }
+    return null;
+  }
+
+  function getAccountStorageKey() {
+    if (window._authUser && window._authUser.id) return String(window._authUser.id);
+    if (state.userMobile) return String(state.userMobile);
+    return "guest";
+  }
+
+  function getDeterministicFallbackMobile() {
+    const metaPhone = window._authUser?.phone || window._authUser?.user_metadata?.mobile || window._authUser?.user_metadata?.phone || "";
+    const digits = String(metaPhone).replace(/\D/g, "").slice(-10);
+    if (digits.length === 10) return digits;
+    if (window._authUser && window._authUser.id) {
+      return "u_" + String(window._authUser.id).replace(/[^a-zA-Z0-9]/g, "").slice(0, 13);
+    }
+    return "";
+  }
+
   function saveToLocalStorage() {
     try {
-      localStorage.setItem("neet_preferences_v3", JSON.stringify(state.preferences));
+      const acctKey = getAccountStorageKey();
+      localStorage.setItem(`neet_preferences_v3_${acctKey}`, JSON.stringify(state.preferences));
+      if (acctKey === "guest") {
+        localStorage.setItem("neet_preferences_v3", JSON.stringify(state.preferences));
+      }
       if (state.activeListId) {
-        localStorage.setItem(`pm_list_${state.activeListId}`, JSON.stringify(state.preferences));
+        localStorage.setItem(`pm_active_list_${acctKey}`, String(state.activeListId));
+        localStorage.setItem(`pm_list_${acctKey}_${state.activeListId}`, JSON.stringify(state.preferences));
       }
     } catch (e) {
       console.warn("LocalStorage save error:", e);
@@ -612,10 +647,14 @@
 
   function loadFromLocalStorage() {
     try {
-      const data = localStorage.getItem("neet_preferences_v3");
+      const acctKey = getAccountStorageKey();
+      const data = localStorage.getItem(`neet_preferences_v3_${acctKey}`)
+        || (acctKey === "guest" ? localStorage.getItem("neet_preferences_v3") : null);
       if (data) {
         const parsed = JSON.parse(data);
         if (Array.isArray(parsed)) state.preferences = parsed;
+      } else {
+        state.preferences = [];
       }
     } catch (e) {
       console.warn("LocalStorage read error:", e);
@@ -629,32 +668,69 @@
     state.saveStatus = "saving";
     renderSaveStatus();
 
-    const targetEmails = ["pks332023@gmail.com", "putin@gmail.com", "sen9316chetan@gmail.com"];
-    const userEmail = (window._authUser && window._authUser.email) ? window._authUser.email.trim().toLowerCase() : "";
-    if (targetEmails.includes(userEmail)) {
+    if (!window.supabaseClient) {
+      state.saveStatus = "saved";
+      renderSaveStatus();
+      return true;
+    }
+
+    const activeList = state.lists.find(l => l.id === state.activeListId);
+    const hasAccount = Boolean((window._authUser && window._authUser.email) || state.userMobile);
+
+    if (!hasAccount) {
       state.saveStatus = "saved";
       state.lastSavedTimestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
       renderSaveStatus();
       return true;
     }
 
-    if (!window.supabaseClient || !state.activeListId) {
-      state.saveStatus = "saved";
-      renderSaveStatus();
-      return true;
-    }
-
     try {
-      const { error } = await window.supabaseClient
-        .from("preference_maker_lists")
-        .update({
-          colleges: state.preferences,
-          updated_at: new Date().toISOString()
-        })
-        .eq("id", state.activeListId);
+      // Ensure we have a valid mobile key linked to preference_maker_users
+      if (!state.userMobile && window._authUser) {
+        await loadUserPreferenceMakerData();
+      }
 
-      if (error) throw error;
+      const currentActive = state.lists.find(l => l.id === state.activeListId);
 
+      // If current list is a local-only placeholder (e.g. from initial load before auth), insert it into Supabase for this account
+      if (!currentActive || currentActive.isLocal) {
+        if (!state.userMobile) {
+          state.saveStatus = "saved";
+          renderSaveStatus();
+          return true;
+        }
+        const listName = currentActive?.list_name || "Default List";
+        const { data: insertedList, error: insErr } = await window.supabaseClient
+          .from("preference_maker_lists")
+          .insert({
+            mobile: state.userMobile,
+            list_name: listName,
+            colleges: state.preferences
+          })
+          .select("*")
+          .single();
+
+        if (insErr) throw insErr;
+
+        state.lists = state.lists.filter(l => !l.isLocal);
+        state.lists.push(insertedList);
+        state.activeListId = insertedList.id;
+        updateListSelectorUI();
+      } else {
+        const { error } = await window.supabaseClient
+          .from("preference_maker_lists")
+          .update({
+            colleges: state.preferences,
+            updated_at: new Date().toISOString()
+          })
+          .eq("id", state.activeListId);
+
+        if (error) throw error;
+
+        currentActive.colleges = [...state.preferences];
+      }
+
+      saveToLocalStorage();
       state.saveStatus = "saved";
       state.lastSavedTimestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
       renderSaveStatus();
@@ -689,18 +765,48 @@
 
   // Load User Data, Access Limits & Lists from Supabase
   async function loadUserPreferenceMakerData() {
-    if (!state.userMobile || !window.supabaseClient) return;
+    if (!window.supabaseClient) return;
 
-    const targetEmails = ["pks332023@gmail.com", "putin@gmail.com", "sen9316chetan@gmail.com"];
-    const userEmail = (window._authUser && window._authUser.email) ? window._authUser.email.trim().toLowerCase() : "";
-    if (targetEmails.includes(userEmail)) return;
+    const cached = loadUserDetailsFromCache();
+    if (cached && (!window._authUser || !cached.userId || cached.userId === window._authUser.id)) {
+      if (!state.userMobile && cached.mobile) {
+        state.userMobile = cached.mobile;
+      }
+      if (cached.userDetails) {
+        state.userDetails = { ...state.userDetails, ...cached.userDetails };
+      }
+    }
+
+    const authEmail = (window._authUser && window._authUser.email) ? window._authUser.email.trim() : "";
+
+    if (!authEmail && !state.userMobile) {
+      fallbackToLocalStorageMode();
+      return;
+    }
 
     try {
-      let { data: userProfile, error: profileErr } = await window.supabaseClient
-        .from("preference_maker_users")
-        .select("*")
-        .eq("email", window._authUser.email)
-        .maybeSingle();
+      let userProfile = null;
+      let profileErr = null;
+
+      if (authEmail) {
+        const res = await window.supabaseClient
+          .from("preference_maker_users")
+          .select("*")
+          .eq("email", authEmail)
+          .maybeSingle();
+        userProfile = res.data;
+        profileErr = res.error;
+      }
+
+      if (!userProfile && !profileErr && state.userMobile) {
+        const res = await window.supabaseClient
+          .from("preference_maker_users")
+          .select("*")
+          .eq("mobile", state.userMobile)
+          .maybeSingle();
+        userProfile = res.data;
+        profileErr = res.error;
+      }
 
       if (profileErr) {
         console.warn("Could not load user profile from preference_maker_users, falling back to local storage:", profileErr.message);
@@ -709,14 +815,22 @@
       }
 
       if (!userProfile) {
+        if (!state.userMobile && window._authUser) {
+          state.userMobile = getDeterministicFallbackMobile();
+        }
+        if (!state.userMobile) {
+          fallbackToLocalStorageMode();
+          return;
+        }
         const insertData = {
-          name: window._authUser.user_metadata?.full_name || window._authUser.user_metadata?.name || "Student",
+          name: window._authUser?.user_metadata?.full_name || window._authUser?.user_metadata?.name || state.userDetails.name || "Student",
           mobile: state.userMobile,
-          category: "General",
-          score: 0,
-          rank: 0,
-          domicile: "Rajasthan",
-          course: "MBBS"
+          email: authEmail || `${state.userMobile}@dcneetcounselling.local`,
+          category: state.userDetails.category || "General",
+          score: state.userDetails.score || 0,
+          rank: state.userDetails.rank || 0,
+          domicile: state.userDetails.domicile || "Rajasthan",
+          course: state.userDetails.course || "MBBS"
         };
 
         try {
@@ -724,7 +838,6 @@
             .from("preference_maker_users")
             .insert({
               ...insertData,
-              email: window._authUser.email,
               attempts_used: 0,
               max_attempts: 1,
               plan_type: "free",
@@ -752,6 +865,7 @@
         }
       }
 
+      state.userMobile = userProfile.mobile || state.userMobile;
       state.planType = "pro"; // All features completely free & unrestricted
       state.attemptsUsed = 0;
       state.maxAttempts = 999999;
@@ -759,7 +873,7 @@
       state.paymentStatus = "paid";
       state.userDetails = {
         name: userProfile.name,
-        email: userProfile.email || window._authUser.email,
+        email: userProfile.email || authEmail,
         mobile: userProfile.mobile || state.userMobile,
         category: userProfile.category || "General",
         subCategory: "None",
@@ -768,7 +882,7 @@
         domicile: userProfile.domicile || "Rajasthan",
         course: userProfile.course || "MBBS",
         examYear: 2026,
-        annualBudget: 200000,
+        annualBudget: userProfile.annual_budget || state.userDetails.annualBudget || 200000,
         totalBudget: 1000000,
         hostelRequired: "Yes"
       };
@@ -808,12 +922,24 @@
       }
 
       state.lists = lists;
-      if (!state.activeListId || !lists.some(l => l.id === state.activeListId)) {
+      const savedActiveId = Number(localStorage.getItem(`pm_active_list_${getAccountStorageKey()}`));
+      if (savedActiveId && lists.some(l => l.id === savedActiveId)) {
+        state.activeListId = savedActiveId;
+      } else if (!state.activeListId || !lists.some(l => l.id === state.activeListId)) {
         state.activeListId = lists[0].id;
       }
 
       const activeList = lists.find(l => l.id === state.activeListId);
-      state.preferences = activeList.colleges || [];
+      let loadedColleges = Array.isArray(activeList.colleges) ? activeList.colleges : [];
+
+      // If DB list is empty and user had unsynced local colleges for this account, preserve & sync them
+      if (loadedColleges.length === 0 && state.preferences.length > 0 && state.lists.some(l => !l.isLocal)) {
+        loadedColleges = [...state.preferences];
+        state.preferences = loadedColleges;
+        await syncActiveListWithDB();
+      } else {
+        state.preferences = loadedColleges;
+      }
 
       saveToLocalStorage();
       updateListSelectorUI();
@@ -827,7 +953,7 @@
 
   function fallbackToLocalStorageMode() {
     loadFromLocalStorage();
-    state.lists = [{ id: 1, list_name: "Local Plan", colleges: state.preferences }];
+    state.lists = [{ id: 1, list_name: "Local Plan", colleges: state.preferences, isLocal: true }];
     state.activeListId = 1;
     updateListSelectorUI();
     renderAllPanels();
@@ -1179,6 +1305,9 @@
               </div>
 
               <div class="pm-builder-tools">
+                <button class="pm-btn-icon" onclick="window.pmOpenSwapModal()" title="Interchange / Swap two college positions (e.g. #5 with #88)">
+                  <i class="fas fa-exchange-alt"></i> Swap
+                </button>
                 <button class="pm-btn-icon ${state.bulkSelectMode ? 'active' : ''}" id="pmBulkSelectToggleBtn" onclick="window.pmToggleBulkSelectMode()" title="Toggle Multi-Select for bulk actions">
                   <i class="fas fa-tasks"></i> Select
                 </button>
@@ -1254,6 +1383,7 @@
           </div>
           <form id="pmDetailsForm" onsubmit="window.pmSaveDetailsForm(event)">
             <div class="pm-modal-body">
+              <div id="pmDetailsFormError" style="display:none; margin-bottom:14px; padding:10px 12px; border-radius:8px; background:#FEF2F2; border:1px solid #FECACA; color:#B91C1C; font-size:13px; font-weight:600;"></div>
               <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
                 <div class="pm-form-group" style="grid-column: span 2;">
                   <label class="pm-form-label">Full Name</label>
@@ -1303,7 +1433,45 @@
             </div>
             <div class="pm-modal-footer">
               <button type="button" class="pm-btn pm-btn-outline" onclick="window.pmCloseDetailsModal()">Cancel</button>
-              <button type="submit" class="pm-btn pm-btn-purple">Save Profile Details</button>
+              <button type="submit" id="pmSaveDetailsBtn" class="pm-btn pm-btn-purple">Save Profile Details</button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- 1b. Swap / Interchange Positions Modal -->
+      <div class="pm-modal-overlay" id="pmSwapModal">
+        <div class="pm-modal" style="max-width:480px;">
+          <div class="pm-modal-header">
+            <h2 class="pm-modal-title">
+              <i class="fas fa-exchange-alt" style="color:var(--pm-purple-vibrant);"></i> Interchange / Swap Positions
+            </h2>
+            <button class="pm-modal-close" onclick="window.pmCloseSwapModal()">&times;</button>
+          </div>
+          <form id="pmSwapForm" onsubmit="window.pmConfirmSwap(event)">
+            <div class="pm-modal-body">
+              <p style="font-size:13px; margin:0 0 14px 0; color:#475569;">
+                Enter two preference numbers (1 to <span id="pmSwapMaxLabel">1</span>) to interchange their positions directly.
+              </p>
+              <div id="pmSwapFormError" style="display:none; margin-bottom:12px; padding:10px 12px; border-radius:8px; background:#FEF2F2; border:1px solid #FECACA; color:#B91C1C; font-size:13px; font-weight:600;"></div>
+              <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+                <div class="pm-form-group">
+                  <label class="pm-form-label">Position #A</label>
+                  <input type="number" id="pmSwapPosA" class="pm-form-input" min="1" required placeholder="e.g. 5" oninput="window.pmUpdateSwapPreview()">
+                  <div id="pmSwapPreviewA" style="margin-top:6px; font-size:12px; color:#334155; font-weight:600; min-height:32px; line-height:1.35;"></div>
+                </div>
+                <div class="pm-form-group">
+                  <label class="pm-form-label">Position #B</label>
+                  <input type="number" id="pmSwapPosB" class="pm-form-input" min="1" required placeholder="e.g. 88" oninput="window.pmUpdateSwapPreview()">
+                  <div id="pmSwapPreviewB" style="margin-top:6px; font-size:12px; color:#334155; font-weight:600; min-height:32px; line-height:1.35;"></div>
+                </div>
+              </div>
+            </div>
+            <div class="pm-modal-footer">
+              <button type="button" class="pm-btn pm-btn-outline" onclick="window.pmCloseSwapModal()">Cancel</button>
+              <button type="submit" class="pm-btn pm-btn-purple">
+                <i class="fas fa-exchange-alt"></i> Interchange Colleges
+              </button>
             </div>
           </form>
         </div>
@@ -1504,11 +1672,11 @@
                       <span>AIIMS & Premier Central Institutes</span>
                     </label>
                     <label style="cursor:pointer; display:flex; align-items:center; gap:8px;">
-                      <input type="checkbox" id="pmWizTypePrivate">
+                      <input type="checkbox" id="pmWizTypePrivate" checked>
                       <span>Private Medical Colleges</span>
                     </label>
                     <label style="cursor:pointer; display:flex; align-items:center; gap:8px;">
-                      <input type="checkbox" id="pmWizTypeDeemed">
+                      <input type="checkbox" id="pmWizTypeDeemed" checked>
                       <span>Deemed Universities</span>
                     </label>
                   </div>
@@ -1517,9 +1685,9 @@
                 <div class="pm-form-group">
                   <div class="pm-form-label">
                     <span>Max Annual Tuition Fee</span>
-                    <span id="pmWizFeeVal" style="color:var(--pm-purple-primary); font-weight:700;">₹2,00,000</span>
+                    <span id="pmWizFeeVal" style="color:var(--pm-purple-primary); font-weight:700;">No Limit (Any Budget)</span>
                   </div>
-                  <input type="range" id="pmWizFeeSlider" class="pm-range-slider" min="5000" max="2500000" step="25000" value="200000" oninput="window.pmWizOnFeeSlider(this.value)">
+                  <input type="range" id="pmWizFeeSlider" class="pm-range-slider" min="5000" max="2500000" step="25000" value="2500000" oninput="window.pmWizOnFeeSlider(this.value)">
                   <div class="pm-range-row">
                     <span>₹5K (Govt)</span>
                     <span>₹1L</span>
@@ -1540,10 +1708,13 @@
                 <div class="pm-form-group">
                   <label class="pm-form-label">Number of Choices to Generate</label>
                   <select id="pmWizChoiceLimit" class="pm-form-select">
+                    <option value="all" selected>Unlimited (All Available Colleges)</option>
                     <option value="15">15 Choices (Essential List)</option>
                     <option value="25">25 Choices (Standard)</option>
-                    <option value="35" selected>35 Choices (Recommended for High Security)</option>
+                    <option value="35">35 Choices (Balanced Selection)</option>
                     <option value="50">50 Choices (Comprehensive India-Wide)</option>
+                    <option value="100">100 Choices (Extended List)</option>
+                    <option value="200">200 Choices (Max Coverage)</option>
                   </select>
                 </div>
               </div>
@@ -1599,13 +1770,16 @@
 
           <!-- Wizard Footer -->
           <div class="pm-wizard-footer">
-            <div>
+            <div class="pm-wizard-footer-nav">
               <button type="button" class="pm-btn pm-btn-outline" id="pmWizBackBtn" onclick="window.pmWizBack()" style="display:none;">
                 &larr; Back
               </button>
+              <button type="button" class="pm-btn pm-btn-outline pm-wiz-cancel-mobile" onclick="window.pmCloseAutoGenerateWizard()">
+                Cancel
+              </button>
             </div>
-            <div style="display:flex; gap:10px;">
-              <button type="button" class="pm-btn pm-btn-outline" onclick="window.pmCloseAutoGenerateWizard()">
+            <div class="pm-wizard-footer-actions">
+              <button type="button" class="pm-btn pm-btn-outline pm-wiz-cancel-desktop" onclick="window.pmCloseAutoGenerateWizard()">
                 Cancel
               </button>
               <button type="button" class="pm-btn pm-btn-purple" id="pmWizContinueBtn" onclick="window.pmWizContinue()">
@@ -1638,6 +1812,36 @@
       }
     } else {
       fallbackToLocalStorageMode();
+      if (window.supabaseClient && window.supabaseClient.auth && !state.authWatcherAttached) {
+        state.authWatcherAttached = true;
+        window.supabaseClient.auth.getSession().then(({ data }) => {
+          if (data && data.session && data.session.user) {
+            window._authUser = data.session.user;
+            if (!state.userDataPromise || state.userDataPromiseUserId !== window._authUser.id) {
+              state.userDataPromiseUserId = window._authUser.id;
+              state.userDataPromise = loadUserPreferenceMakerData();
+            }
+          }
+        }).catch(() => {});
+
+        window.supabaseClient.auth.onAuthStateChange((_event, session) => {
+          const nextUser = session?.user || null;
+          const nextId = nextUser?.id || null;
+          if (nextId !== state.userDataPromiseUserId) {
+            window._authUser = nextUser;
+            state.userDataPromiseUserId = nextId;
+            if (nextUser) {
+              state.userMobile = null;
+              state.activeListId = null;
+              state.userDataPromise = loadUserPreferenceMakerData();
+            } else {
+              state.userMobile = null;
+              state.activeListId = null;
+              fallbackToLocalStorageMode();
+            }
+          }
+        });
+      }
     }
 
     renderAllPanels();
@@ -1986,6 +2190,9 @@
 
           <!-- Card Action Buttons -->
           <div class="pm-pref-actions">
+            <button class="pm-action-btn" onclick="window.pmOpenSwapModal(${idx + 1})" title="Interchange / Swap #${idx + 1} with another position">
+              <i class="fas fa-exchange-alt"></i>
+            </button>
             <button class="pm-action-btn pin ${isPinned ? 'active' : ''}" onclick="window.pmTogglePinPreference(${col.id})" title="${isPinned ? 'Unpin choice' : 'Pin choice to lock order'}">
               <i class="fas fa-thumbtack"></i>
             </button>
@@ -2500,6 +2707,121 @@
     await syncActiveListWithDB();
   };
 
+  window.pmOpenSwapModal = function (prefNum) {
+    if (state.preferences.length < 2) {
+      alert("Add at least 2 colleges to your preference list to interchange positions.");
+      return;
+    }
+
+    const modal = document.getElementById("pmSwapModal");
+    if (!modal) return;
+    if (modal.parentElement !== document.body) {
+      document.body.appendChild(modal);
+    }
+
+    const total = state.preferences.length;
+    const maxLabel = document.getElementById("pmSwapMaxLabel");
+    if (maxLabel) maxLabel.textContent = String(total);
+
+    const posAInput = document.getElementById("pmSwapPosA");
+    const posBInput = document.getElementById("pmSwapPosB");
+    if (posAInput) {
+      posAInput.max = String(total);
+      posAInput.value = prefNum && prefNum >= 1 && prefNum <= total ? String(prefNum) : "1";
+    }
+    if (posBInput) {
+      posBInput.max = String(total);
+      posBInput.value = "";
+    }
+
+    const errBox = document.getElementById("pmSwapFormError");
+    if (errBox) {
+      errBox.style.display = "none";
+      errBox.textContent = "";
+    }
+
+    window.pmUpdateSwapPreview();
+    modal.classList.add("open");
+    document.body.style.overflow = "hidden";
+    if (posBInput) setTimeout(() => posBInput.focus(), 50);
+  };
+
+  window.pmCloseSwapModal = function () {
+    const modal = document.getElementById("pmSwapModal");
+    if (modal) modal.classList.remove("open");
+    document.body.style.overflow = "";
+  };
+
+  window.pmUpdateSwapPreview = function () {
+    const total = state.preferences.length;
+    const posA = Number(document.getElementById("pmSwapPosA")?.value);
+    const posB = Number(document.getElementById("pmSwapPosB")?.value);
+    const prevA = document.getElementById("pmSwapPreviewA");
+    const prevB = document.getElementById("pmSwapPreviewB");
+
+    if (prevA) {
+      if (posA >= 1 && posA <= total) {
+        prevA.style.color = "#581C87";
+        prevA.textContent = `#${posA}: ${state.preferences[posA - 1].name}`;
+      } else {
+        prevA.style.color = "#94A3B8";
+        prevA.textContent = `Enter 1 - ${total}`;
+      }
+    }
+
+    if (prevB) {
+      if (posB >= 1 && posB <= total) {
+        prevB.style.color = "#581C87";
+        prevB.textContent = `#${posB}: ${state.preferences[posB - 1].name}`;
+      } else {
+        prevB.style.color = "#94A3B8";
+        prevB.textContent = `Enter 1 - ${total}`;
+      }
+    }
+  };
+
+  window.pmConfirmSwap = async function (e) {
+    if (e && e.preventDefault) e.preventDefault();
+
+    const total = state.preferences.length;
+    const posA = Number(document.getElementById("pmSwapPosA")?.value);
+    const posB = Number(document.getElementById("pmSwapPosB")?.value);
+    const errBox = document.getElementById("pmSwapFormError");
+
+    const showErr = (msg) => {
+      if (errBox) {
+        errBox.textContent = msg;
+        errBox.style.display = "block";
+      } else {
+        alert(msg);
+      }
+    };
+
+    if (!Number.isInteger(posA) || posA < 1 || posA > total) {
+      showErr(`Position #A must be between 1 and ${total}.`);
+      return;
+    }
+    if (!Number.isInteger(posB) || posB < 1 || posB > total) {
+      showErr(`Position #B must be between 1 and ${total}.`);
+      return;
+    }
+    if (posA === posB) {
+      showErr("Please enter two different position numbers to interchange.");
+      return;
+    }
+
+    pushUndoSnapshot();
+    const idxA = posA - 1;
+    const idxB = posB - 1;
+    const temp = state.preferences[idxA];
+    state.preferences[idxA] = state.preferences[idxB];
+    state.preferences[idxB] = temp;
+
+    window.pmCloseSwapModal();
+    renderAllPanels();
+    await syncActiveListWithDB();
+  };
+
   window.pmTogglePinPreference = function (id) {
     const key = String(id);
     if (state.pinnedIds.has(key)) state.pinnedIds.delete(key);
@@ -2855,10 +3177,10 @@
     },
     constraints: {
       preferredStates: [], // empty = all
-      typesAllowed: ["Govt", "AIIMS / Central"],
-      maxFees: 200000,
+      typesAllowed: ["Govt", "AIIMS / Central", "Private", "Deemed University"],
+      maxFees: Infinity,
       bondPreference: "All",
-      choiceLimit: 35,
+      choiceLimit: Infinity,
       orderingStrategy: "balanced"
     },
     generatedChoices: [], // Array of { college, tier, reason, closingRank, fee, isDomicile, isCentral }
@@ -2892,12 +3214,14 @@
 
     const feeSlider = document.getElementById("pmWizFeeSlider");
     const feeVal = document.getElementById("pmWizFeeVal");
-    const initialBudget = Number(user.annualBudget) || 200000;
-    if (feeSlider) feeSlider.value = initialBudget >= 2500000 ? 2500000 : initialBudget;
-    if (feeVal) feeVal.textContent = initialBudget >= 2500000 ? "No Limit (Any Budget)" : formatFees(initialBudget);
+    if (feeSlider) feeSlider.value = 2500000;
+    if (feeVal) feeVal.textContent = "No Limit (Any Budget)";
 
-    // Initial state preferences: preselect candidate domicile if available
-    wizardState.constraints.preferredStates = user.domicile ? [normalizeState(user.domicile)] : [];
+    const limitSelect = document.getElementById("pmWizChoiceLimit");
+    if (limitSelect) limitSelect.value = "all";
+
+    // Initial state preferences: empty = All India (no state restriction)
+    wizardState.constraints.preferredStates = [];
     renderWizardStateTags();
 
     // Reset to Step 1
@@ -3001,7 +3325,8 @@
       const feeVal = Number(document.getElementById("pmWizFeeSlider")?.value) || 200000;
       wizardState.constraints.maxFees = feeVal >= 2500000 ? Infinity : feeVal;
       wizardState.constraints.bondPreference = document.getElementById("pmWizBond")?.value || "All";
-      wizardState.constraints.choiceLimit = Number(document.getElementById("pmWizChoiceLimit")?.value) || 35;
+      const rawLimitVal = document.getElementById("pmWizChoiceLimit")?.value;
+      wizardState.constraints.choiceLimit = rawLimitVal === "all" ? Infinity : (Number(rawLimitVal) || 35);
 
       // Run generation engine
       runAutoGenerationEngine();
@@ -3083,7 +3408,7 @@
     const typesAllowed = constraints.typesAllowed || ["Govt", "AIIMS / Central"];
     const maxFee = constraints.maxFees;
     const bondPref = constraints.bondPreference;
-    const limit = constraints.choiceLimit || 35;
+    const rawLimit = constraints.choiceLimit;
     const strategy = constraints.orderingStrategy || "balanced";
 
     // 1. Initial Filtering by Verified Dimensions
@@ -3180,6 +3505,9 @@
     });
 
     // 3. Strategy Arrangement
+    const limit = (rawLimit === Infinity || rawLimit === "all")
+      ? scoredCandidates.length
+      : (Number(rawLimit) || 35);
     let arranged = [];
 
     if (strategy === "balanced") {
@@ -3187,23 +3515,27 @@
       const targets = scoredCandidates.filter(c => c.tier === "target").sort((a, b) => Math.abs(a.closingRank - rank) - Math.abs(b.closingRank - rank));
       const backups = scoredCandidates.filter(c => c.tier === "backup").sort((a, b) => a.fee - b.fee);
 
-      const dreamLimit = Math.max(3, Math.round(limit * 0.25));
-      const targetLimit = Math.max(6, Math.round(limit * 0.50));
-      const backupLimit = limit - dreamLimit - targetLimit;
+      if (limit >= scoredCandidates.length) {
+        arranged = [...dreams, ...targets, ...backups];
+      } else {
+        const dreamLimit = Math.max(3, Math.round(limit * 0.25));
+        const targetLimit = Math.max(6, Math.round(limit * 0.50));
+        const backupLimit = limit - dreamLimit - targetLimit;
 
-      arranged = [
-        ...dreams.slice(0, dreamLimit),
-        ...targets.slice(0, targetLimit),
-        ...backups.slice(0, Math.max(backupLimit, 4))
-      ];
+        arranged = [
+          ...dreams.slice(0, dreamLimit),
+          ...targets.slice(0, targetLimit),
+          ...backups.slice(0, Math.max(backupLimit, 4))
+        ];
 
-      // Fill remaining slots if needed
-      if (arranged.length < limit) {
-        scoredCandidates.forEach(c => {
-          if (!arranged.some(a => a.college.id === c.college.id) && arranged.length < limit) {
-            arranged.push(c);
-          }
-        });
+        // Fill remaining slots if needed
+        if (arranged.length < limit) {
+          scoredCandidates.forEach(c => {
+            if (!arranged.some(a => a.college.id === c.college.id) && arranged.length < limit) {
+              arranged.push(c);
+            }
+          });
+        }
       }
     } else if (strategy === "preference_first") {
       // Domicile state & AIIMS first, then rank sorted
@@ -3361,6 +3693,7 @@
     const collegesToSave = wizardState.generatedChoices.map(c => c.college);
 
     try {
+      let savedToDb = false;
       if (window.supabaseClient && state.userMobile) {
         const { data, error } = await window.supabaseClient
           .from("preference_maker_lists")
@@ -3372,11 +3705,22 @@
           .select("*")
           .single();
 
-        if (error) throw error;
-        state.lists.push(data);
-        state.activeListId = data.id;
-        state.preferences = collegesToSave;
-      } else {
+        if (error) {
+          const msg = (error.message || "").toLowerCase();
+          if (msg.includes("free users") || msg.includes("already used all") || msg.includes("preference list")) {
+            console.warn("Legacy DB trigger limit encountered, falling back to local list:", error.message);
+          } else {
+            throw error;
+          }
+        } else {
+          state.lists.push(data);
+          state.activeListId = data.id;
+          state.preferences = collegesToSave;
+          savedToDb = true;
+        }
+      }
+
+      if (!savedToDb) {
         const fakeId = Date.now();
         const newList = { id: fakeId, list_name: name.trim(), colleges: collegesToSave };
         state.lists.push(newList);
@@ -3392,7 +3736,11 @@
       window.pmCloseAutoGenerateWizard();
       updateListSelectorUI();
       renderAllPanels();
-      await syncActiveListWithDB();
+      if (savedToDb) {
+        await syncActiveListWithDB();
+      } else {
+        saveToLocalStorage();
+      }
 
       alert(`Success! Created new preference list: "${name.trim()}" with ${collegesToSave.length} balanced choices.`);
     } catch (err) {
@@ -3877,6 +4225,11 @@
     if (mobileInput) mobileInput.value = state.userMobile || state.userDetails.mobile || "";
     const budgetInput = document.getElementById("pdfAnnualBudget");
     if (budgetInput) budgetInput.value = state.userDetails.annualBudget || 200000;
+    const errBox = document.getElementById("pmDetailsFormError");
+    if (errBox) {
+      errBox.style.display = "none";
+      errBox.textContent = "";
+    }
 
     modal.classList.add("open");
     document.body.style.overflow = "hidden";
@@ -3891,6 +4244,22 @@
   window.pmSaveDetailsForm = async function (e) {
     if (e && e.preventDefault) e.preventDefault();
 
+    const errBox = document.getElementById("pmDetailsFormError");
+    const submitBtn = document.getElementById("pmSaveDetailsBtn");
+    const showFormError = (msg) => {
+      if (errBox) {
+        errBox.textContent = msg;
+        errBox.style.display = "block";
+      } else {
+        alert(msg);
+      }
+    };
+
+    if (errBox) {
+      errBox.style.display = "none";
+      errBox.textContent = "";
+    }
+
     const name = document.getElementById("pdfName").value.trim();
     const score = Number(document.getElementById("pdfScore").value) || 0;
     const rank = Number(document.getElementById("pdfRank").value) || 0;
@@ -3900,43 +4269,147 @@
     const mobile = document.getElementById("pdfMobileNum").value.trim();
     const annualBudget = Number(document.getElementById("pdfAnnualBudget").value) || 200000;
 
-    state.userMobile = mobile;
-    state.userDetails = {
-      ...state.userDetails,
-      name,
-      score,
-      rank,
-      category,
-      domicile,
-      course,
-      mobile,
-      annualBudget
-    };
-
-    saveUserDetailsToCache();
-    window.pmCloseDetailsModal();
-
-    // Persist to DB
-    if (window.supabaseClient && window._authUser) {
-      try {
-        await window.supabaseClient
-          .from("preference_maker_users")
-          .update({
-            name,
-            score,
-            rank,
-            category,
-            domicile,
-            course,
-            mobile
-          })
-          .eq("email", window._authUser.email);
-      } catch (err) {
-        console.warn("Error updating user details in Supabase:", err);
-      }
+    if (!name) {
+      showFormError("Please enter the candidate's full name.");
+      return;
+    }
+    if (!/^[0-9]{10}$/.test(mobile)) {
+      showFormError("Please enter a valid 10-digit mobile number.");
+      return;
     }
 
-    renderAllPanels();
+    const prevMobile = state.userMobile || state.userDetails.mobile || "";
+    const authEmail = (window._authUser && window._authUser.email)
+      ? window._authUser.email.trim()
+      : (state.userDetails.email || "");
+
+    const originalBtnHtml = submitBtn ? submitBtn.innerHTML : "";
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Saving...`;
+    }
+
+    try {
+      // Persist to Supabase backend (preference_maker_users)
+      if (window.supabaseClient) {
+        const basePayload = {
+          name,
+          score,
+          rank,
+          category,
+          domicile,
+          course,
+          mobile,
+          annual_budget: annualBudget
+        };
+        if (authEmail) basePayload.email = authEmail;
+
+        const runSave = async (payload) => {
+          let existingRow = null;
+
+          if (authEmail) {
+            const { data, error } = await window.supabaseClient
+              .from("preference_maker_users")
+              .select("id, mobile, email")
+              .eq("email", authEmail)
+              .maybeSingle();
+            if (error) throw error;
+            existingRow = data;
+          }
+
+          if (!existingRow && (prevMobile || mobile)) {
+            const lookupMobile = prevMobile || mobile;
+            const { data, error } = await window.supabaseClient
+              .from("preference_maker_users")
+              .select("id, mobile, email")
+              .eq("mobile", lookupMobile)
+              .maybeSingle();
+            if (error) throw error;
+            existingRow = data;
+          }
+
+          if (!existingRow && prevMobile && prevMobile !== mobile) {
+            const { data, error } = await window.supabaseClient
+              .from("preference_maker_users")
+              .select("id, mobile, email")
+              .eq("mobile", mobile)
+              .maybeSingle();
+            if (error) throw error;
+            existingRow = data;
+          }
+
+          if (existingRow) {
+            const { data, error } = await window.supabaseClient
+              .from("preference_maker_users")
+              .update(payload)
+              .eq("id", existingRow.id)
+              .select("*")
+              .single();
+            if (error) throw error;
+            return data;
+          }
+
+          const insertPayload = {
+            ...payload,
+            email: authEmail || `${mobile}@dcneetcounselling.local`,
+            attempts_used: 0,
+            max_attempts: 1,
+            plan_type: "free",
+            payment_status: "unpaid",
+            lists_remaining: 0
+          };
+          const { data, error } = await window.supabaseClient
+            .from("preference_maker_users")
+            .insert(insertPayload)
+            .select("*")
+            .single();
+          if (error) throw error;
+          return data;
+        };
+
+        try {
+          await runSave(basePayload);
+        } catch (dbErr) {
+          // Graceful fallback if annual_budget column hasn't been migrated yet
+          if (dbErr && typeof dbErr.message === "string" && dbErr.message.toLowerCase().includes("annual_budget")) {
+            const { annual_budget, ...fallbackPayload } = basePayload;
+            await runSave(fallbackPayload);
+          } else {
+            throw dbErr;
+          }
+        }
+      }
+
+      state.userMobile = mobile;
+      state.userDetails = {
+        ...state.userDetails,
+        name,
+        email: authEmail || state.userDetails.email || "",
+        score,
+        rank,
+        category,
+        domicile,
+        course,
+        mobile,
+        annualBudget
+      };
+
+      saveUserDetailsToCache();
+      state.saveStatus = "saved";
+      state.lastSavedTimestamp = new Date().toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" });
+      renderSaveStatus();
+      window.pmCloseDetailsModal();
+      renderAllPanels();
+    } catch (err) {
+      console.error("Error saving profile details to Supabase:", err);
+      const msg = err?.message || "Failed to save profile details. Please try again.";
+      showFormError(msg);
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnHtml || "Save Profile Details";
+      }
+    }
   };
 
   window.pmOpenUpgradeModal = function () {
