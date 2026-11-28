@@ -7,7 +7,7 @@
   Budget Planner, Real-Time Health Check, Multi-Format Exports (PDF, CSV, Print, Share Link).
 */
 
-(function() {
+(function () {
   "use strict";
 
   // Known premium colleges specifications for precise bond/fee matching
@@ -559,7 +559,7 @@
     updateToolbarButtons();
   }
 
-  window.pmUndo = async function() {
+  window.pmUndo = async function () {
     if (state.undoStack.length === 0) return;
     state.redoStack.push(JSON.parse(JSON.stringify(state.preferences)));
     state.preferences = state.undoStack.pop();
@@ -568,7 +568,7 @@
     updateToolbarButtons();
   };
 
-  window.pmRedo = async function() {
+  window.pmRedo = async function () {
     if (state.redoStack.length === 0) return;
     state.undoStack.push(JSON.parse(JSON.stringify(state.preferences)));
     state.preferences = state.redoStack.pop();
@@ -682,7 +682,7 @@
     }
   }
 
-  window.pmRetrySave = async function() {
+  window.pmRetrySave = async function () {
     await syncActiveListWithDB();
   };
 
@@ -882,7 +882,7 @@
         state.backgroundFetchStarted = true;
         try {
           localStorage.setItem("pm_cached_colleges", JSON.stringify(state.allColleges));
-        } catch (_) {}
+        } catch (_) { }
 
         populateStateFilterTags();
         renderAllPanels();
@@ -895,14 +895,14 @@
   }
 
   // Render the Master Container Layout
-  window.renderPreferenceMaker = function() {
+  window.renderPreferenceMaker = function () {
     const container = document.getElementById("section-preference-maker");
     if (!container) return;
 
     // Apply clean white/light slate background to page
     try {
       document.body.style.backgroundColor = "#F8FAFC";
-    } catch (_) {}
+    } catch (_) { }
 
     // Remove any leftover auth overlay - tool is 100% free for all users
     const authOverlay = document.getElementById("pmAuthOverlay");
@@ -2221,14 +2221,14 @@
 
     // 1. Desktop HTML5 Drag & Drop
     cards.forEach(card => {
-      card.addEventListener("dragstart", function(e) {
+      card.addEventListener("dragstart", function (e) {
         draggedCard = card;
         card.classList.add("dragging");
         e.dataTransfer.effectAllowed = "move";
         e.dataTransfer.setData("text/plain", card.getAttribute("data-id"));
       });
 
-      card.addEventListener("dragend", function() {
+      card.addEventListener("dragend", function () {
         card.classList.remove("dragging");
         document.querySelectorAll(".pm-pref-card").forEach(c => {
           c.classList.remove("drag-over", "drag-over-top", "drag-over-bottom");
@@ -2236,7 +2236,7 @@
         draggedCard = null;
       });
 
-      card.addEventListener("dragover", function(e) {
+      card.addEventListener("dragover", function (e) {
         e.preventDefault();
         e.dataTransfer.dropEffect = "move";
         if (card !== draggedCard) {
@@ -2247,11 +2247,11 @@
         }
       });
 
-      card.addEventListener("dragleave", function() {
+      card.addEventListener("dragleave", function () {
         card.classList.remove("drag-over", "drag-over-top", "drag-over-bottom");
       });
 
-      card.addEventListener("drop", async function(e) {
+      card.addEventListener("drop", async function (e) {
         e.preventDefault();
         const rect = card.getBoundingClientRect();
         const insertAfter = e.clientY >= (rect.top + rect.height / 2);
@@ -2271,7 +2271,7 @@
     touchTriggers.forEach(trigger => {
       trigger.style.touchAction = "none";
 
-      trigger.addEventListener("touchstart", function(e) {
+      trigger.addEventListener("touchstart", function (e) {
         const card = trigger.closest(".pm-pref-card");
         if (!card || card.classList.contains("pinned")) return;
 
@@ -2288,7 +2288,7 @@
 
         // Haptic feedback if supported on device
         if (navigator.vibrate) {
-          try { navigator.vibrate(30); } catch (_) {}
+          try { navigator.vibrate(30); } catch (_) { }
         }
 
         // Create floating ghost clone for 60fps tracking
@@ -2389,7 +2389,7 @@
       const toId = session.targetCard.getAttribute("data-id");
       if (session.fromId && toId && session.fromId !== toId) {
         if (navigator.vibrate) {
-          try { navigator.vibrate(25); } catch (_) {}
+          try { navigator.vibrate(25); } catch (_) { }
         }
         await reorderPreferences(session.fromId, toId, session.insertAfter);
       }
@@ -2447,7 +2447,7 @@
   }
 
   // Public Interaction Handlers
-  window.pmAddCollege = async function(id) {
+  window.pmAddCollege = async function (id) {
     const col = state.allColleges.find(c => Number(c.id) === Number(id));
     if (!col) return;
 
@@ -2462,7 +2462,7 @@
     await syncActiveListWithDB();
   };
 
-  window.pmDeletePreference = async function(id) {
+  window.pmDeletePreference = async function (id) {
     const idx = state.preferences.findIndex(p => Number(p.id) === Number(id));
     if (idx === -1) return;
 
@@ -2474,7 +2474,7 @@
     await syncActiveListWithDB();
   };
 
-  window.pmMovePreferenceUp = async function(id) {
+  window.pmMovePreferenceUp = async function (id) {
     const idx = state.preferences.findIndex(p => Number(p.id) === Number(id));
     if (idx <= 0) return;
 
@@ -2487,7 +2487,7 @@
     await syncActiveListWithDB();
   };
 
-  window.pmMovePreferenceDown = async function(id) {
+  window.pmMovePreferenceDown = async function (id) {
     const idx = state.preferences.findIndex(p => Number(p.id) === Number(id));
     if (idx === -1 || idx >= state.preferences.length - 1) return;
 
@@ -2500,14 +2500,14 @@
     await syncActiveListWithDB();
   };
 
-  window.pmTogglePinPreference = function(id) {
+  window.pmTogglePinPreference = function (id) {
     const key = String(id);
     if (state.pinnedIds.has(key)) state.pinnedIds.delete(key);
     else state.pinnedIds.add(key);
     renderPreferenceBuilder();
   };
 
-  window.pmBulkAddFiltered = async function() {
+  window.pmBulkAddFiltered = async function () {
     const filtered = getFilteredColleges();
     const existingIds = new Set(state.preferences.map(p => Number(p.id)));
     const toAdd = filtered.filter(c => !existingIds.has(Number(c.id)));
@@ -2523,7 +2523,7 @@
     await syncActiveListWithDB();
   };
 
-  window.pmClearAllPreferences = async function() {
+  window.pmClearAllPreferences = async function () {
     if (state.preferences.length === 0) return;
     if (!confirm(`Are you sure you want to clear all ${state.preferences.length} preferences? You can Undo this action.`)) {
       return;
@@ -2537,7 +2537,7 @@
     await syncActiveListWithDB();
   };
 
-  window.pmRemoveDuplicates = async function() {
+  window.pmRemoveDuplicates = async function () {
     const seen = new Set();
     const clean = [];
     state.preferences.forEach(p => {
@@ -2554,7 +2554,7 @@
     await syncActiveListWithDB();
   };
 
-  window.pmAddTopRecommended = async function() {
+  window.pmAddTopRecommended = async function () {
     const recs = getSmartRecommendations();
     if (recs.length === 0) {
       const topColleges = state.allColleges.slice(0, 10);
@@ -2569,13 +2569,13 @@
   };
 
   // In-Preference Search Handler
-  window.pmOnPreferenceSearch = function(val) {
+  window.pmOnPreferenceSearch = function (val) {
     state.preferenceSearchQuery = val;
     renderPreferenceBuilder();
   };
 
   // Bulk Selection Handlers
-  window.pmToggleBulkSelectMode = function() {
+  window.pmToggleBulkSelectMode = function () {
     state.bulkSelectMode = !state.bulkSelectMode;
     if (!state.bulkSelectMode) {
       state.selectedPreferenceIds.clear();
@@ -2587,7 +2587,7 @@
     renderPreferenceBuilder();
   };
 
-  window.pmToggleSelectCard = function(id, checked) {
+  window.pmToggleSelectCard = function (id, checked) {
     const sId = String(id);
     if (checked) state.selectedPreferenceIds.add(sId);
     else state.selectedPreferenceIds.delete(sId);
@@ -2597,21 +2597,21 @@
     if (card) card.classList.toggle("bulk-selected", checked);
   };
 
-  window.pmSelectAllCards = function() {
+  window.pmSelectAllCards = function () {
     (state.preferences || []).forEach(c => state.selectedPreferenceIds.add(String(c.id)));
     const countEl = document.getElementById("pmBulkSelectedCount");
     if (countEl) countEl.textContent = state.selectedPreferenceIds.size;
     renderPreferenceBuilder();
   };
 
-  window.pmDeselectAllCards = function() {
+  window.pmDeselectAllCards = function () {
     state.selectedPreferenceIds.clear();
     const countEl = document.getElementById("pmBulkSelectedCount");
     if (countEl) countEl.textContent = "0";
     renderPreferenceBuilder();
   };
 
-  window.pmBulkRemoveSelected = async function() {
+  window.pmBulkRemoveSelected = async function () {
     if (state.selectedPreferenceIds.size === 0) {
       alert("No choices selected. Please check the boxes of colleges you want to remove.");
       return;
@@ -2628,7 +2628,7 @@
   };
 
   // Choice Tier Cycling (Dream -> Target -> Backup -> Dream)
-  window.pmCycleChoiceTier = function(id) {
+  window.pmCycleChoiceTier = function (id) {
     const sId = String(id);
     const col = (state.preferences || []).find(c => String(c.id) === sId);
     if (!col) return;
@@ -2639,7 +2639,7 @@
   };
 
   // Toggle Hostel Estimate
-  window.pmToggleHostelEstimate = function(checked) {
+  window.pmToggleHostelEstimate = function (checked) {
     state.hostelIncluded = checked;
     renderInspectorPanel();
   };
@@ -2737,7 +2737,7 @@
     return [...dreams, ...targets, ...backups];
   }
 
-  window.pmOpenSmartBuilderModal = function() {
+  window.pmOpenSmartBuilderModal = function () {
     let modal = document.getElementById("pmSmartBuilderModal");
     if (!modal) return;
     if (modal.parentElement !== document.body) {
@@ -2756,7 +2756,7 @@
       } else {
         container.innerHTML = `
           <div style="margin-bottom:10px; font-weight:700; color:var(--pm-purple-dark); font-size:13px;">
-            Previewing ${smartSuggestionsCache.length} Balanced Choices (Dream: ${smartSuggestionsCache.filter(s=>s.tier==='dream').length}, Target: ${smartSuggestionsCache.filter(s=>s.tier==='target').length}, Backup: ${smartSuggestionsCache.filter(s=>s.tier==='backup').length}):
+            Previewing ${smartSuggestionsCache.length} Balanced Choices (Dream: ${smartSuggestionsCache.filter(s => s.tier === 'dream').length}, Target: ${smartSuggestionsCache.filter(s => s.tier === 'target').length}, Backup: ${smartSuggestionsCache.filter(s => s.tier === 'backup').length}):
           </div>
           <table class="pm-smart-preview-table">
             <thead>
@@ -2796,7 +2796,7 @@
     document.body.style.overflow = "hidden";
   };
 
-  window.pmCloseSmartBuilderModal = function() {
+  window.pmCloseSmartBuilderModal = function () {
     const modal = document.getElementById("pmSmartBuilderModal");
     if (modal) {
       modal.classList.remove("open");
@@ -2805,7 +2805,7 @@
     document.body.style.overflow = "";
   };
 
-  window.pmApplySmartSuggestions = async function(mode) {
+  window.pmApplySmartSuggestions = async function (mode) {
     if (!smartSuggestionsCache || smartSuggestionsCache.length === 0) {
       alert("No suggestions available to apply.");
       return;
@@ -2866,7 +2866,7 @@
   };
 
   // Open the wizard modal and prefill candidate state
-  window.pmOpenAutoGenerateWizard = function() {
+  window.pmOpenAutoGenerateWizard = function () {
     let modal = document.getElementById("pmAutoGenerateWizardModal");
     if (!modal) return;
     if (modal.parentElement !== document.body) {
@@ -2908,7 +2908,7 @@
     document.body.style.overflow = "hidden";
   };
 
-  window.pmCloseAutoGenerateWizard = function() {
+  window.pmCloseAutoGenerateWizard = function () {
     const modal = document.getElementById("pmAutoGenerateWizardModal");
     if (modal) {
       modal.classList.remove("open");
@@ -2952,13 +2952,13 @@
     if (finalActions) finalActions.style.display = stepNum === 3 ? "flex" : "none";
   }
 
-  window.pmWizBack = function() {
+  window.pmWizBack = function () {
     if (wizardState.currentStep > 1) {
       pmWizGoToStep(wizardState.currentStep - 1);
     }
   };
 
-  window.pmWizContinue = function() {
+  window.pmWizContinue = function () {
     if (wizardState.currentStep === 1) {
       // Validate Step 1
       const rankInput = document.getElementById("pmWizRank");
@@ -3034,7 +3034,7 @@
     }
   }
 
-  window.pmWizToggleState = function(st) {
+  window.pmWizToggleState = function (st) {
     const arr = wizardState.constraints.preferredStates;
     const idx = arr.indexOf(st);
     if (idx === -1) arr.push(st);
@@ -3042,7 +3042,7 @@
     renderWizardStateTags();
   };
 
-  window.pmWizToggleAllStates = function() {
+  window.pmWizToggleAllStates = function () {
     if (wizardState.constraints.preferredStates.length === 0) {
       wizardState.constraints.preferredStates = [...ALL_INDIAN_STATES];
     } else {
@@ -3051,7 +3051,7 @@
     renderWizardStateTags();
   };
 
-  window.pmWizOnFeeSlider = function(val) {
+  window.pmWizOnFeeSlider = function (val) {
     const num = Number(val);
     const label = document.getElementById("pmWizFeeVal");
     if (label) {
@@ -3059,7 +3059,7 @@
     }
   };
 
-  window.pmWizSelectStrategy = function(stratName) {
+  window.pmWizSelectStrategy = function (stratName) {
     wizardState.constraints.orderingStrategy = stratName;
     document.querySelectorAll(".pm-strategy-card").forEach(c => {
       c.classList.toggle("selected", c.getAttribute("data-strategy") === stratName);
@@ -3336,19 +3336,19 @@
     `;
   }
 
-  window.pmWizFilterGenerated = function(val) {
+  window.pmWizFilterGenerated = function (val) {
     wizardState.reviewSearchQuery = val;
     renderWizardReviewTable();
   };
 
-  window.pmWizRemoveItem = function(index) {
+  window.pmWizRemoveItem = function (index) {
     if (index >= 0 && index < wizardState.generatedChoices.length) {
       wizardState.generatedChoices.splice(index, 1);
       renderWizardReviewStep();
     }
   };
 
-  window.pmWizSaveAsNewList = async function() {
+  window.pmWizSaveAsNewList = async function () {
     if (wizardState.generatedChoices.length === 0) {
       alert("No choices to save. Please adjust filters and generate a list.");
       return;
@@ -3400,7 +3400,7 @@
     }
   };
 
-  window.pmWizReplaceCurrentList = async function() {
+  window.pmWizReplaceCurrentList = async function () {
     if (wizardState.generatedChoices.length === 0) {
       alert("No choices to save. Please adjust filters and generate a list.");
       return;
@@ -3429,13 +3429,13 @@
   };
 
   // Filter Event Handlers
-  window.pmOnSearchChange = function(val) {
+  window.pmOnSearchChange = function (val) {
     state.filters.search = val;
     renderFilterChips();
     renderCatalogSidebar();
   };
 
-  window.pmToggleStateFilter = function(st) {
+  window.pmToggleStateFilter = function (st) {
     const idx = state.filters.selectedStates.indexOf(st);
     if (idx === -1) state.filters.selectedStates.push(st);
     else state.filters.selectedStates.splice(idx, 1);
@@ -3444,7 +3444,7 @@
     renderCatalogSidebar();
   };
 
-  window.pmToggleSelectAllStates = function() {
+  window.pmToggleSelectAllStates = function () {
     if (state.filters.selectedStates.length === 0) {
       state.filters.selectedStates = [...ALL_INDIAN_STATES];
     } else {
@@ -3455,31 +3455,31 @@
     renderCatalogSidebar();
   };
 
-  window.pmOnCourseFilterChange = function(val) {
+  window.pmOnCourseFilterChange = function (val) {
     state.filters.course = val;
     renderFilterChips();
     renderCatalogSidebar();
   };
 
-  window.pmOnTypeFilterChange = function(val) {
+  window.pmOnTypeFilterChange = function (val) {
     state.filters.collegeType = val;
     renderFilterChips();
     renderCatalogSidebar();
   };
 
-  window.pmOnAuthorityFilterChange = function(val) {
+  window.pmOnAuthorityFilterChange = function (val) {
     state.filters.authority = val;
     renderFilterChips();
     renderCatalogSidebar();
   };
 
-  window.pmOnBondFilterChange = function(val) {
+  window.pmOnBondFilterChange = function (val) {
     state.filters.bond = val;
     renderFilterChips();
     renderCatalogSidebar();
   };
 
-  window.pmOnFeeSliderChange = function(val) {
+  window.pmOnFeeSliderChange = function (val) {
     const num = Number(val);
     const label = document.getElementById("pmFeeSliderVal");
     if (label) {
@@ -3490,12 +3490,12 @@
     renderCatalogSidebar();
   };
 
-  window.pmOnSortChange = function(val) {
+  window.pmOnSortChange = function (val) {
     state.filters.sortBy = val;
     renderCatalogSidebar();
   };
 
-  window.pmRemoveFilterChip = function(key) {
+  window.pmRemoveFilterChip = function (key) {
     if (key === "search") {
       state.filters.search = "";
       const el = document.getElementById("pmSearchInput");
@@ -3530,7 +3530,7 @@
     renderCatalogSidebar();
   };
 
-  window.pmResetFilters = function() {
+  window.pmResetFilters = function () {
     state.filters.search = "";
     state.filters.selectedStates = [];
     state.filters.course = "All";
@@ -3563,7 +3563,7 @@
 
 
   // Tab & Mobile Navigation Handlers
-  window.pmSwitchInspectorTab = function(tab) {
+  window.pmSwitchInspectorTab = function (tab) {
     state.activeInspectorTab = tab;
     document.querySelectorAll(".pm-tab-btn").forEach(b => {
       b.classList.toggle("active", b.getAttribute("data-tab") === tab);
@@ -3571,7 +3571,7 @@
     renderInspectorPanel();
   };
 
-  window.pmSwitchMobileTab = function(tab) {
+  window.pmSwitchMobileTab = function (tab) {
     state.mobileTab = tab;
     document.querySelectorAll(".pm-mobile-nav-btn").forEach(b => {
       b.classList.toggle("active", b.getAttribute("data-tab") === tab);
@@ -3590,15 +3590,15 @@
     }
   };
 
-  window.pmShowRecommendationsTab = function() {
+  window.pmShowRecommendationsTab = function () {
     window.pmSwitchInspectorTab("recommendations");
   };
 
-  window.pmHighlightOverBudget = function() {
+  window.pmHighlightOverBudget = function () {
     window.pmSwitchInspectorTab("budget");
   };
 
-  window.pmUpdateAnnualBudget = function(val) {
+  window.pmUpdateAnnualBudget = function (val) {
     if (!state.userDetails) state.userDetails = {};
     state.userDetails.annualBudget = Number(val);
     renderAllPanels();
@@ -3616,7 +3616,7 @@
     `).join("");
   }
 
-  window.pmSwitchActiveList = function(listId) {
+  window.pmSwitchActiveList = function (listId) {
     const id = Number(listId);
     const target = state.lists.find(l => l.id === id);
     if (!target) return;
@@ -3626,7 +3626,7 @@
     renderAllPanels();
   };
 
-  window.pmCreateNewList = async function() {
+  window.pmCreateNewList = async function () {
     const name = prompt("Enter a name for your new preference list:", `List #${state.lists.length + 1}`);
     if (!name || !name.trim()) return;
 
@@ -3660,7 +3660,7 @@
     }
   };
 
-  window.pmDuplicateList = async function() {
+  window.pmDuplicateList = async function () {
     const active = state.lists.find(l => l.id === state.activeListId);
     const name = prompt("Name for duplicated list:", `${active?.list_name || 'List'} (Copy)`);
     if (!name || !name.trim()) return;
@@ -3697,7 +3697,7 @@
     }
   };
 
-  window.pmRenameList = async function() {
+  window.pmRenameList = async function () {
     const active = state.lists.find(l => l.id === state.activeListId);
     if (!active) return;
     const name = prompt("Enter new name for list:", active.list_name);
@@ -3713,7 +3713,7 @@
     updateListSelectorUI();
   };
 
-  window.pmDeleteList = async function() {
+  window.pmDeleteList = async function () {
     if (state.lists.length <= 1) {
       alert("You must keep at least one preference list.");
       return;
@@ -3734,7 +3734,7 @@
   };
 
   // College Comparison Engine
-  window.pmToggleCompare = function(id) {
+  window.pmToggleCompare = function (id) {
     const col = state.allColleges.find(c => Number(c.id) === Number(id));
     if (!col) return;
 
@@ -3751,20 +3751,20 @@
     renderInspectorPanel();
   };
 
-  window.pmRemoveFromCompare = function(id) {
+  window.pmRemoveFromCompare = function (id) {
     state.comparisonList = state.comparisonList.filter(c => Number(c.id) !== Number(id));
     renderInspectorPanel();
     const modal = document.getElementById("pmCompareModal");
     if (modal && modal.classList.contains("open")) window.pmOpenCompareModal();
   };
 
-  window.pmClearCompare = function() {
+  window.pmClearCompare = function () {
     state.comparisonList = [];
     renderInspectorPanel();
     window.pmCloseCompareModal();
   };
 
-  window.pmOpenCompareModal = function() {
+  window.pmOpenCompareModal = function () {
     const modal = document.getElementById("pmCompareModal");
     const body = document.getElementById("pmCompareModalBody");
     if (!modal || !body) return;
@@ -3807,9 +3807,9 @@
           <tr style="border-bottom:1px solid var(--pm-border);">
             <td style="padding:12px; font-weight:700; background:var(--pm-bg-subtle);">Est. Total 5-Yr Cost</td>
             ${list.map(c => {
-              const total = (Number(c.fees) || 0) * 4.5 + 300000;
-              return `<td style="padding:12px; border-left:1px solid var(--pm-border);">${formatFees(total)}</td>`;
-            }).join("")}
+      const total = (Number(c.fees) || 0) * 4.5 + 300000;
+      return `<td style="padding:12px; border-left:1px solid var(--pm-border);">${formatFees(total)}</td>`;
+    }).join("")}
           </tr>
           <tr style="border-bottom:1px solid var(--pm-border);">
             <td style="padding:12px; font-weight:700; background:var(--pm-bg-subtle);">Bond & Penalty</td>
@@ -3818,9 +3818,9 @@
           <tr style="border-bottom:1px solid var(--pm-border);">
             <td style="padding:12px; font-weight:700; background:var(--pm-bg-subtle);">Feasibility</td>
             ${list.map(c => {
-              const feas = evaluateFeasibility(c, state.userDetails.rank, state.userDetails.category);
-              return `<td style="padding:12px; border-left:1px solid var(--pm-border);"><span class="${feas.badgeClass}">${feas.label}</span></td>`;
-            }).join("")}
+      const feas = evaluateFeasibility(c, state.userDetails.rank, state.userDetails.category);
+      return `<td style="padding:12px; border-left:1px solid var(--pm-border);"><span class="${feas.badgeClass}">${feas.label}</span></td>`;
+    }).join("")}
           </tr>
           <tr>
             <td style="padding:14px; background:var(--pm-bg-subtle);">Action</td>
@@ -3843,7 +3843,7 @@
     document.body.style.overflow = "hidden";
   };
 
-  window.pmCloseCompareModal = function() {
+  window.pmCloseCompareModal = function () {
     const modal = document.getElementById("pmCompareModal");
     if (modal) {
       modal.classList.remove("open");
@@ -3853,7 +3853,7 @@
   };
 
   // Modals (Profile & Upgrade)
-  window.pmOpenDetailsModal = function() {
+  window.pmOpenDetailsModal = function () {
     let modal = document.getElementById("pmDetailsModal");
     if (!modal) return;
     if (modal.parentElement !== document.body) {
@@ -3882,13 +3882,13 @@
     document.body.style.overflow = "hidden";
   };
 
-  window.pmCloseDetailsModal = function() {
+  window.pmCloseDetailsModal = function () {
     const modal = document.getElementById("pmDetailsModal");
     if (modal) modal.classList.remove("open");
     document.body.style.overflow = "";
   };
 
-  window.pmSaveDetailsForm = async function(e) {
+  window.pmSaveDetailsForm = async function (e) {
     if (e && e.preventDefault) e.preventDefault();
 
     const name = document.getElementById("pdfName").value.trim();
@@ -3939,18 +3939,18 @@
     renderAllPanels();
   };
 
-  window.pmOpenUpgradeModal = function() {
+  window.pmOpenUpgradeModal = function () {
     // Tool is completely free & unrestricted for all users
     return;
   };
 
-  window.pmCloseUpgradeModal = function() {
+  window.pmCloseUpgradeModal = function () {
     const modal = document.getElementById("pmUpgradeModal");
     if (modal) modal.classList.remove("open");
   };
 
   // Premium Upgrade via Razorpay
-  window.pmInitiatePremiumUpgrade = async function(customAmount) {
+  window.pmInitiatePremiumUpgrade = async function (customAmount) {
     if (!state.userMobile || !window.supabaseClient || !window._authUser) {
       alert("Please ensure you are logged in and have filled in your mobile number.");
       window.pmOpenDetailsModal();
@@ -3996,7 +3996,7 @@
         name: "DC NEET Counselling",
         description: "Premium Preference Maker Upgrade",
         order_id: order.razorpay_order_id,
-        handler: async function(response) {
+        handler: async function (response) {
           try {
             const verifyRes = await fetch(`${backendUrl}/verify-payment`, {
               method: "POST",
@@ -4034,7 +4034,7 @@
   };
 
   // Export 1: CSV / Excel Download
-  window.pmExportCSV = function() {
+  window.pmExportCSV = function () {
     const items = state.preferences || [];
     if (items.length === 0) {
       alert("Your preference list is empty. Add colleges before exporting.");
@@ -4074,12 +4074,12 @@
   };
 
   // Export 2: Print Layout
-  window.pmPrintList = function() {
+  window.pmPrintList = function () {
     window.print();
   };
 
   // Export 3: Read-Only Share Link
-  window.pmGenerateShareLink = function() {
+  window.pmGenerateShareLink = function () {
     const items = state.preferences || [];
     if (items.length === 0) {
       alert("Add colleges to your list before creating a shareable plan.");
@@ -4105,11 +4105,11 @@
   };
 
   // Export 4: PDF Report Generator via jsPDF & AutoTable
-  window.pmOpenDownloadModal = async function() {
+  window.pmOpenDownloadModal = async function () {
     await window.pmGeneratePDF();
   };
 
-  window.pmGeneratePDF = async function() {
+  window.pmGeneratePDF = async function () {
     const items = state.preferences || [];
     if (items.length === 0) {
       alert("Your preference list is empty. Please add colleges to your list before downloading.");
@@ -4282,7 +4282,7 @@
   }
 
   // Keyboard Shortcuts (Ctrl+Z Undo, Ctrl+Y Redo)
-  window.addEventListener("keydown", function(e) {
+  window.addEventListener("keydown", function (e) {
     if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) return;
     if ((e.ctrlKey || e.metaKey) && e.key === "z") {
       e.preventDefault();
