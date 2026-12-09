@@ -44,8 +44,8 @@
   <link rel="preload" href="assets/logo.webp" as="image" type="image/webp" />
   <link rel="preload" href="css/bundle.min.css?v=2026.11.28.7" as="style" />
 
-  <!-- Google Fonts: Poppins with font-display:swap -->
-  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap"
+  <!-- Google Fonts: Plus Jakarta Sans, Inter & Poppins with font-display:swap -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
 
   <!-- Critical Stylesheets (Bundled & Minified) -->
@@ -2158,215 +2158,1424 @@
           });
         </script>
       </section>
-      <!-- New Ebook Section -->
-      <section class="ebook-section-json" id="ebook-section" style="background: transparent; padding: 60px 16px;">
+      <!-- NEET Counselling eBook Showcase -->
+      <section class="ebook-section-json" id="ebook-section" aria-label="NEET Counselling eBook Showcase">
         <style>
-          .eb-json-container {
-            max-width: 1100px;
+          #app-root #ebook-section {
+            position: relative;
+            overflow: hidden;
+            padding: 88px 20px;
+            background:
+              radial-gradient(ellipse 60% 45% at 15% 15%, rgba(124, 58, 237, 0.22) 0%, transparent 70%),
+              radial-gradient(ellipse 50% 45% at 88% 80%, rgba(250, 204, 21, 0.1) 0%, transparent 70%),
+              linear-gradient(180deg, #100526 0%, #170834 50%, #0f0423 100%) !important;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            color: #f8fafc !important;
+          }
+
+          #app-root #ebook-section h2,
+          #app-root #ebook-section h3,
+          #app-root #ebook-section h4,
+          #app-root #ebook-section .eb-heading-font {
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif !important;
+          }
+
+          #app-root .eb-shell {
+            position: relative;
+            z-index: 2;
+            max-width: 1200px;
             margin: 0 auto;
           }
 
-          .eb-json-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 30px;
+          /* Top Header */
+          #app-root .eb-header {
+            max-width: 780px;
+            margin: 0 auto 52px;
+            text-align: center;
+          }
+
+          #app-root .eb-eyebrow {
+            display: inline-flex;
             align-items: center;
-          }
-
-          .eb-json-img {
-            width: 100%;
-            border-radius: 16px;
-            opacity: 0;
-            transform: translateX(-80px);
-            transition: all 1.2s cubic-bezier(0.22, 1, 0.36, 1);
-          }
-
-          .eb-json-img.is-revealed {
-            opacity: 1;
-            transform: translateX(0);
-          }
-
-          .eb-json-content {
-            max-width: 520px;
-          }
-
-          .eb-json-label {
-            font-size: 13px;
-            color: #f4b400;
-            font-weight: 600;
-            margin-bottom: 10px;
-          }
-
-          .eb-json-heading-1 {
-            font-size: 30px;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(250, 204, 21, 0.1) !important;
+            border: 1px solid rgba(250, 204, 21, 0.34);
+            color: #FACC15 !important;
+            font-size: 11.5px;
             font-weight: 700;
-            color: #111;
-            line-height: 1.2;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            margin-bottom: 18px;
           }
 
-          .eb-json-heading-2 {
-            font-size: 30px;
-            font-weight: 700;
-            color: #f4b400;
+          #app-root .eb-eyebrow span,
+          #app-root .eb-eyebrow i {
+            color: #FACC15 !important;
+          }
+
+          #app-root .eb-main-title {
+            margin: 0 0 14px 0;
+            font-size: clamp(32px, 4.6vw, 48px);
+            font-weight: 800;
+            line-height: 1.12;
+            letter-spacing: -0.03em;
+            color: #ffffff !important;
+          }
+
+          #app-root .eb-gold-text {
+            color: #FACC15 !important;
+          }
+
+          #app-root .eb-main-subtitle {
+            margin: 0 auto 28px;
+            max-width: 620px;
+            font-size: 16.5px;
+            line-height: 1.6;
+            color: rgba(226, 232, 240, 0.82) !important;
+            font-weight: 400;
+          }
+
+          /* Conversion CTA Bar */
+          #app-root .eb-hero-actions {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 14px;
             margin-bottom: 20px;
           }
 
-          .eb-json-features {
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-          }
-
-          .eb-json-feature-card {
-            display: flex;
-            gap: 12px;
-            padding: 14px;
-            border-radius: 14px;
-            background: transparent;
-            border: 1px solid rgba(0, 0, 0, 0.05);
-          }
-
-          .eb-json-feature-icon {
-            background: #fff3cc;
-            padding: 10px;
-            border-radius: 10px;
+          #app-root .eb-cta-primary {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            color: #d49500;
-            font-size: 16px;
-            height: max-content;
-          }
-
-          .eb-json-feature-title {
-            font-weight: 600;
-            font-size: 14px;
-            color: #111;
-            margin: 0;
-          }
-
-          .eb-json-feature-desc {
-            font-size: 12px;
-            color: #666;
-            margin: 4px 0 0 0;
-          }
-
-          .eb-json-btn {
-            margin-top: 20px;
-            background: linear-gradient(135deg, #f4b400, #ffcc33);
-            color: #000;
-            padding: 14px 22px;
-            border-radius: 30px;
-            font-weight: 600;
-            border: none;
-            cursor: pointer;
-            display: inline-block;
+            gap: 10px;
+            min-height: 48px;
+            padding: 13px 28px;
+            border-radius: 12px;
+            background: #FACC15 !important;
+            color: #14072B !important;
+            font-size: 15px;
+            font-weight: 700;
             text-decoration: none;
-            box-shadow: 0 8px 20px rgba(244, 180, 0, 0.3);
-            transition: transform 0.2s ease, box-shadow 0.2s ease;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 10px 28px rgba(250, 204, 21, 0.24);
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
           }
 
-          .eb-json-btn:hover {
-            transform: scale(1.05);
-            box-shadow: 0 10px 25px rgba(244, 180, 0, 0.4);
+          #app-root .eb-cta-primary:hover {
+            transform: translateY(-2px);
+            background: #FDE047 !important;
+            box-shadow: 0 14px 34px rgba(250, 204, 21, 0.34);
           }
 
-          @media (max-width: 900px) {
-            .eb-json-grid {
+          #app-root .eb-cta-primary i,
+          #app-root .eb-cta-primary span {
+            color: #14072B !important;
+          }
+
+          #app-root .eb-cta-secondary {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 9px;
+            min-height: 48px;
+            padding: 13px 24px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.06) !important;
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #ffffff !important;
+            font-size: 14.5px;
+            font-weight: 600;
+            cursor: pointer;
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            transition: transform 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+          }
+
+          #app-root .eb-cta-secondary:hover {
+            transform: translateY(-2px);
+            background: rgba(255, 255, 255, 0.11) !important;
+            border-color: rgba(250, 204, 21, 0.55);
+          }
+
+          #app-root .eb-cta-secondary i {
+            color: #FACC15 !important;
+          }
+
+          #app-root .eb-cta-secondary span {
+            color: #ffffff !important;
+          }
+
+          /* Truthful Trust Strip */
+          #app-root .eb-trust-strip {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 10px 22px;
+            font-size: 13px;
+            color: rgba(226, 232, 240, 0.78) !important;
+          }
+
+          #app-root .eb-trust-chip {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+          }
+
+          #app-root .eb-trust-chip i {
+            color: #FACC15 !important;
+            font-size: 12px;
+          }
+
+          #app-root .eb-trust-chip span {
+            color: rgba(226, 232, 240, 0.84) !important;
+          }
+
+          /* Product Showcase Split Card */
+          #app-root .eb-showcase-card {
+            display: grid;
+            grid-template-columns: 0.95fr 1.05fr;
+            gap: 36px;
+            align-items: center;
+            padding: 36px;
+            border-radius: 24px;
+            background: rgba(255, 255, 255, 0.035) !important;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            box-shadow: 0 28px 64px rgba(5, 2, 16, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+            margin-bottom: 24px;
+          }
+
+          /* 3D Book Stage */
+          #app-root .eb-book-stage {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 360px;
+            padding: 24px 12px;
+            perspective: 1200px;
+          }
+
+          #app-root .eb-studio-glow {
+            position: absolute;
+            width: 300px;
+            height: 300px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(250, 204, 21, 0.2) 0%, rgba(139, 92, 246, 0.2) 48%, transparent 72%);
+            filter: blur(28px);
+            pointer-events: none;
+            transition: background 0.4s ease;
+          }
+
+          #app-root .eb-book-3d-wrap {
+            position: relative;
+            transform-style: preserve-3d;
+            transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+            animation: ebFloatBook 5.5s ease-in-out infinite;
+          }
+
+          @keyframes ebFloatBook {
+            0%, 100% { transform: translateY(0px) rotateY(-12deg) rotateX(3deg); }
+            50% { transform: translateY(-8px) rotateY(-10deg) rotateX(4deg); }
+          }
+
+          #app-root .eb-book-3d {
+            position: relative;
+            width: 246px;
+            height: 326px;
+            border-radius: 6px 14px 14px 6px;
+            transform-style: preserve-3d;
+            background: linear-gradient(155deg, #27104E 0%, #160731 65%, #110426 100%);
+            border: 1px solid rgba(250, 204, 21, 0.42);
+            box-shadow:
+              -14px 22px 42px rgba(4, 1, 12, 0.72),
+              0 0 36px rgba(250, 204, 21, 0.14),
+              inset 0 1px 0 rgba(255, 255, 255, 0.22);
+            padding: 22px 20px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            overflow: hidden;
+            transition: opacity 0.24s ease, border-color 0.3s ease;
+          }
+
+          /* Book Spine + Page Thickness */
+          #app-root .eb-book-3d::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 14px;
+            background: linear-gradient(90deg, rgba(250, 204, 21, 0.45) 0%, rgba(255, 255, 255, 0.14) 55%, rgba(0, 0, 0, 0.35) 100%);
+            border-right: 1px solid rgba(255, 255, 255, 0.12);
+          }
+
+          #app-root .eb-book-pages {
+            position: absolute;
+            top: 8px;
+            right: -10px;
+            bottom: 8px;
+            width: 10px;
+            border-radius: 0 4px 4px 0;
+            background: repeating-linear-gradient(
+              90deg,
+              #e2e8f0 0px,
+              #e2e8f0 1px,
+              #cbd5e1 1px,
+              #cbd5e1 2px
+            );
+            transform: rotateY(70deg);
+            transform-origin: left center;
+            box-shadow: inset -2px 0 4px rgba(0, 0, 0, 0.25);
+          }
+
+          #app-root .eb-book-top-bar {
+            position: relative;
+            z-index: 2;
+            padding-left: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+          }
+
+          #app-root .eb-book-brand {
+            display: flex;
+            align-items: center;
+            gap: 7px;
+          }
+
+          #app-root .eb-book-brand img {
+            width: 22px;
+            height: 22px;
+            border-radius: 6px;
+            object-fit: cover;
+          }
+
+          #app-root .eb-book-brand span {
+            font-size: 10px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            color: rgba(255, 255, 255, 0.85) !important;
+          }
+
+          #app-root .eb-book-edition-pill {
+            font-size: 9.5px;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: rgba(250, 204, 21, 0.16) !important;
+            border: 1px solid rgba(250, 204, 21, 0.45);
+            color: #FACC15 !important;
+          }
+
+          #app-root .eb-book-center {
+            position: relative;
+            z-index: 2;
+            padding-left: 10px;
+            margin: 12px 0;
+          }
+
+          #app-root .eb-book-course-tag {
+            display: inline-block;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: #FACC15 !important;
+            margin-bottom: 6px;
+          }
+
+          #app-root .eb-book-title {
+            margin: 0 0 6px 0;
+            font-size: 24px;
+            font-weight: 800;
+            line-height: 1.15;
+            color: #ffffff !important;
+          }
+
+          #app-root .eb-book-sub {
+            margin: 0;
+            font-size: 11.5px;
+            line-height: 1.4;
+            color: rgba(226, 232, 240, 0.78) !important;
+          }
+
+          #app-root .eb-book-footer {
+            position: relative;
+            z-index: 2;
+            padding-left: 10px;
+            display: flex;
+            align-items: flex-end;
+            justify-content: space-between;
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+            padding-top: 12px;
+          }
+
+          #app-root .eb-book-scope {
+            font-size: 10.5px;
+            font-weight: 600;
+            color: rgba(226, 232, 240, 0.8) !important;
+            line-height: 1.35;
+          }
+
+          #app-root .eb-book-icon-badge {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            background: rgba(250, 204, 21, 0.14) !important;
+            border: 1px solid rgba(250, 204, 21, 0.4);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #FACC15 !important;
+            font-size: 16px;
+            flex-shrink: 0;
+          }
+
+          #app-root .eb-book-icon-badge i {
+            color: #FACC15 !important;
+          }
+
+          #app-root .eb-book-shadow {
+            width: 210px;
+            height: 18px;
+            margin-top: 18px;
+            border-radius: 50%;
+            background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.55) 0%, transparent 72%);
+          }
+
+          /* Course Selector & Details Panel */
+          #app-root .eb-course-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+          }
+
+          #app-root .eb-course-tabs {
+            display: inline-flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            padding: 6px;
+            border-radius: 14px;
+            background: rgba(10, 3, 24, 0.55) !important;
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            width: fit-content;
+          }
+
+          #app-root .eb-course-tab {
+            min-height: 40px;
+            padding: 8px 18px;
+            border-radius: 10px;
+            border: 1px solid transparent;
+            background: transparent !important;
+            color: rgba(226, 232, 240, 0.78) !important;
+            font-size: 13.5px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+          }
+
+          #app-root .eb-course-tab:hover {
+            color: #ffffff !important;
+            background: rgba(255, 255, 255, 0.06) !important;
+          }
+
+          #app-root .eb-course-tab.is-active {
+            background: #FACC15 !important;
+            color: #14072B !important;
+            font-weight: 700;
+            box-shadow: 0 4px 14px rgba(250, 204, 21, 0.28);
+          }
+
+          #app-root .eb-course-tab.is-active i,
+          #app-root .eb-course-tab.is-active span {
+            color: #14072B !important;
+          }
+
+          #app-root .eb-course-head {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: wrap;
+          }
+
+          #app-root .eb-course-heading {
+            margin: 0 0 6px 0;
+            font-size: 26px;
+            font-weight: 800;
+            color: #ffffff !important;
+            letter-spacing: -0.02em;
+          }
+
+          #app-root .eb-course-desc {
+            margin: 0;
+            font-size: 14.5px;
+            line-height: 1.6;
+            color: rgba(226, 232, 240, 0.8) !important;
+            max-width: 460px;
+          }
+
+          #app-root .eb-price-box {
+            text-align: right;
+            padding: 10px 16px;
+            border-radius: 14px;
+            background: rgba(250, 204, 21, 0.09) !important;
+            border: 1px solid rgba(250, 204, 21, 0.3);
+          }
+
+          #app-root .eb-price-label {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: rgba(226, 232, 240, 0.72) !important;
+          }
+
+          #app-root .eb-price-value {
+            font-family: 'Plus Jakarta Sans', sans-serif !important;
+            font-size: 28px;
+            font-weight: 800;
+            color: #FACC15 !important;
+            line-height: 1.15;
+          }
+
+          #app-root .eb-course-checklist {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 10px 16px;
+            margin: 0;
+            padding: 0;
+            list-style: none;
+          }
+
+          #app-root .eb-course-checklist li {
+            display: flex;
+            align-items: center;
+            gap: 9px;
+            font-size: 13.5px;
+            font-weight: 500;
+            color: rgba(241, 245, 249, 0.9) !important;
+          }
+
+          #app-root .eb-course-checklist li i {
+            color: #FACC15 !important;
+            font-size: 13px;
+            flex-shrink: 0;
+          }
+
+          #app-root .eb-panel-actions {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding-top: 6px;
+          }
+
+          #app-root .eb-buy-course-btn {
+            min-height: 46px;
+            padding: 12px 24px;
+            border-radius: 12px;
+            border: none;
+            background: #FACC15 !important;
+            color: #14072B !important;
+            font-size: 14.5px;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            box-shadow: 0 8px 22px rgba(250, 204, 21, 0.25);
+            transition: transform 0.2s ease, background 0.2s ease;
+          }
+
+          #app-root .eb-buy-course-btn:hover {
+            transform: translateY(-2px);
+            background: #FDE047 !important;
+          }
+
+          #app-root .eb-buy-course-btn i,
+          #app-root .eb-buy-course-btn span {
+            color: #14072B !important;
+          }
+
+          #app-root .eb-preview-inline-btn {
+            min-height: 46px;
+            padding: 12px 18px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.16);
+            background: rgba(255, 255, 255, 0.05) !important;
+            color: #ffffff !important;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: border-color 0.2s ease, background 0.2s ease;
+          }
+
+          #app-root .eb-preview-inline-btn:hover {
+            border-color: rgba(250, 204, 21, 0.5);
+            background: rgba(255, 255, 255, 0.1) !important;
+          }
+
+          #app-root .eb-preview-inline-btn i {
+            color: #FACC15 !important;
+          }
+
+          /* Asymmetric Feature Bento Grid */
+          #app-root .eb-bento-grid {
+            display: grid;
+            grid-template-columns: repeat(12, minmax(0, 1fr));
+            gap: 18px;
+          }
+
+          #app-root .eb-bento-card {
+            position: relative;
+            padding: 24px;
+            border-radius: 20px;
+            background: rgba(255, 255, 255, 0.03) !important;
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            transition: transform 0.25s ease, border-color 0.25s ease, background 0.25s ease;
+            opacity: 0;
+            transform: translateY(18px);
+          }
+
+          #app-root .eb-bento-card.is-revealed {
+            opacity: 1;
+            transform: translateY(0);
+            transition: opacity 0.6s cubic-bezier(0.22, 1, 0.36, 1), transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, background 0.25s ease;
+          }
+
+          #app-root .eb-bento-card:hover {
+            border-color: rgba(250, 204, 21, 0.38);
+            background: rgba(255, 255, 255, 0.05) !important;
+          }
+
+          #app-root .eb-bento-wide { grid-column: span 7; grid-row: span 2; }
+          #app-root .eb-bento-tall { grid-column: span 5; }
+          #app-root .eb-bento-third { grid-column: span 4; }
+
+          #app-root .eb-bento-icon {
+            width: 40px;
+            height: 40px;
+            border-radius: 11px;
+            background: rgba(250, 204, 21, 0.12) !important;
+            border: 1px solid rgba(250, 204, 21, 0.32);
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            color: #FACC15 !important;
+            font-size: 16px;
+            margin-bottom: 14px;
+          }
+
+          #app-root .eb-bento-icon i {
+            color: #FACC15 !important;
+          }
+
+          #app-root .eb-bento-title {
+            margin: 0 0 8px 0;
+            font-size: 17.5px;
+            font-weight: 700;
+            color: #ffffff !important;
+            line-height: 1.3;
+          }
+
+          #app-root .eb-bento-desc {
+            margin: 0;
+            font-size: 13.5px;
+            line-height: 1.6;
+            color: rgba(226, 232, 240, 0.76) !important;
+          }
+
+          /* Verified Cutoff Visualization inside Featured Bento Card */
+          #app-root .eb-viz-box {
+            margin-top: 20px;
+            padding: 18px;
+            border-radius: 16px;
+            background: rgba(10, 3, 24, 0.62) !important;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+          }
+
+          #app-root .eb-viz-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 14px;
+          }
+
+          #app-root .eb-viz-title {
+            font-size: 13px;
+            font-weight: 700;
+            color: #ffffff !important;
+          }
+
+          #app-root .eb-viz-sub {
+            font-size: 11.5px;
+            color: rgba(226, 232, 240, 0.68) !important;
+          }
+
+          #app-root .eb-viz-switch {
+            display: inline-flex;
+            gap: 4px;
+            padding: 3px;
+            border-radius: 9px;
+            background: rgba(255, 255, 255, 0.06) !important;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+          }
+
+          #app-root .eb-viz-btn {
+            padding: 5px 10px;
+            border-radius: 7px;
+            border: none;
+            background: transparent !important;
+            color: rgba(226, 232, 240, 0.78) !important;
+            font-size: 11.5px;
+            font-weight: 600;
+            cursor: pointer;
+          }
+
+          #app-root .eb-viz-btn.is-active {
+            background: #FACC15 !important;
+            color: #14072B !important;
+          }
+
+          #app-root .eb-viz-bars {
+            display: flex;
+            flex-direction: column;
+            gap: 11px;
+          }
+
+          #app-root .eb-viz-row {
+            display: grid;
+            grid-template-columns: 112px 1fr 78px;
+            align-items: center;
+            gap: 12px;
+            font-size: 12.5px;
+          }
+
+          #app-root .eb-viz-cat {
+            font-weight: 600;
+            color: rgba(241, 245, 249, 0.9) !important;
+          }
+
+          #app-root .eb-viz-track {
+            height: 9px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08) !important;
+            overflow: hidden;
+          }
+
+          #app-root .eb-viz-fill {
+            height: 100%;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #A855F7 0%, #FACC15 100%) !important;
+            transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+          }
+
+          #app-root .eb-viz-rank {
+            text-align: right;
+            font-weight: 700;
+            color: #FACC15 !important;
+            font-variant-numeric: tabular-nums;
+          }
+
+          #app-root .eb-viz-source {
+            margin-top: 12px;
+            padding-top: 10px;
+            border-top: 1px solid rgba(255, 255, 255, 0.07);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 11.5px;
+            color: rgba(226, 232, 240, 0.65) !important;
+          }
+
+          #app-root .eb-viz-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            color: #4ade80 !important;
+            font-weight: 600;
+          }
+
+          #app-root .eb-viz-badge i {
+            color: #4ade80 !important;
+          }
+
+          @media (max-width: 1024px) {
+            #app-root .eb-showcase-card {
               grid-template-columns: 1fr;
+              padding: 28px 22px;
             }
 
-            .eb-json-img {
-              grid-row: 1;
-              /* Keep image on top on mobile */
+            #app-root .eb-bento-wide { grid-column: span 12; grid-row: auto; }
+            #app-root .eb-bento-tall { grid-column: span 6; }
+            #app-root .eb-bento-third { grid-column: span 6; }
+          }
+
+          @media (max-width: 640px) {
+            #app-root #ebook-section,
+            #app-root #ebook-section * {
+              box-sizing: border-box;
+            }
+
+            #app-root #ebook-section {
+              padding: 48px 14px 56px;
+            }
+
+            #app-root .eb-header {
+              margin: 0 auto 30px;
+            }
+
+            #app-root .eb-eyebrow {
+              font-size: 10.5px;
+              padding: 5px 12px;
+              margin-bottom: 14px;
+            }
+
+            #app-root .eb-main-title {
+              font-size: clamp(26px, 7.2vw, 34px);
+              margin-bottom: 10px;
+            }
+
+            #app-root .eb-main-subtitle {
+              font-size: 14.5px;
+              margin-bottom: 22px;
+            }
+
+            #app-root .eb-hero-actions {
+              margin-bottom: 16px;
+            }
+
+            #app-root .eb-trust-strip {
+              gap: 8px 14px;
+              font-size: 12px;
+            }
+
+            #app-root .eb-showcase-card {
+              padding: 20px 16px;
+              gap: 22px;
+              border-radius: 20px;
+              margin-bottom: 18px;
+            }
+
+            #app-root .eb-book-stage {
+              min-height: auto;
+              padding: 10px 8px 4px;
+            }
+
+            #app-root .eb-studio-glow {
+              width: 220px;
+              height: 220px;
+            }
+
+            #app-root .eb-book-3d {
+              width: 208px;
+              height: 274px;
+              padding: 18px 16px;
+            }
+
+            #app-root .eb-book-title {
+              font-size: 20px;
+            }
+
+            #app-root .eb-book-sub {
+              font-size: 11px;
+            }
+
+            #app-root .eb-book-shadow {
+              width: 176px;
+              height: 14px;
+              margin-top: 14px;
+            }
+
+            #app-root .eb-course-panel {
+              gap: 16px;
+            }
+
+            #app-root .eb-course-tabs {
+              display: grid;
+              grid-template-columns: repeat(4, minmax(0, 1fr));
+              width: 100%;
+              gap: 6px;
+              padding: 5px;
+            }
+
+            #app-root .eb-course-tab {
+              min-height: 40px;
+              padding: 8px 6px;
+              font-size: 12.5px;
+              justify-content: center;
+              gap: 5px;
+            }
+
+            #app-root .eb-course-head {
+              flex-direction: column;
+              gap: 12px;
+            }
+
+            #app-root .eb-course-heading {
+              font-size: 21px;
+            }
+
+            #app-root .eb-course-desc {
+              font-size: 13.5px;
+            }
+
+            #app-root .eb-price-box {
+              width: 100%;
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              text-align: left;
+              padding: 11px 16px;
+            }
+
+            #app-root .eb-price-value {
+              font-size: 24px;
+            }
+
+            #app-root .eb-course-checklist {
+              grid-template-columns: 1fr;
+              gap: 9px;
+            }
+
+            #app-root .eb-course-checklist li {
+              font-size: 13px;
+            }
+
+            #app-root .eb-bento-grid {
+              gap: 14px;
+            }
+
+            #app-root .eb-bento-card {
+              padding: 18px 16px;
+              border-radius: 18px;
+            }
+
+            #app-root .eb-bento-title {
+              font-size: 16px;
+            }
+
+            #app-root .eb-bento-desc {
+              font-size: 13px;
+            }
+
+            #app-root .eb-bento-tall,
+            #app-root .eb-bento-third {
+              grid-column: span 12;
+            }
+
+            #app-root .eb-viz-box {
+              padding: 14px 12px;
+              margin-top: 16px;
+            }
+
+            #app-root .eb-viz-switch {
+              width: 100%;
+              display: grid;
+              grid-template-columns: 1fr 1fr;
+            }
+
+            #app-root .eb-viz-btn {
+              padding: 7px 10px;
+              text-align: center;
+            }
+
+            #app-root .eb-viz-row {
+              grid-template-columns: 84px 1fr 64px;
+              gap: 8px;
+              font-size: 11.5px;
+            }
+
+            #app-root .eb-cta-primary,
+            #app-root .eb-buy-course-btn {
+              width: 100%;
+              justify-content: center;
+            }
+          }
+
+          @media (max-width: 375px) {
+            #app-root .eb-course-tabs {
+              grid-template-columns: repeat(2, minmax(0, 1fr));
+            }
+          }
+
+          @media (prefers-reduced-motion: reduce) {
+            #app-root .eb-book-3d-wrap {
+              animation: none !important;
+              transform: none !important;
+            }
+            #app-root .eb-bento-card {
+              opacity: 1 !important;
+              transform: none !important;
+              transition: none !important;
+            }
+            #app-root .eb-viz-fill {
+              transition: none !important;
             }
           }
         </style>
 
-        <div class="eb-json-container">
-          <div class="eb-json-grid">
-            <!-- LEFT IMAGE -->
-            <div>
-              <img src="assets/ebook transperent555.webp" alt="NEET Counselling Ebook" class="eb-json-img"
-                loading="lazy" />
+        <div class="eb-shell" id="eb-showcase-root">
+          <!-- Header -->
+          <div class="eb-header">
+            <div class="eb-eyebrow">
+              <i class="fa-solid fa-book-open"></i>
+              <span>2026 Edition • NEET Counselling eBooks</span>
+            </div>
+            <h2 class="eb-main-title">
+              Your Rank. Your Options. <span class="eb-gold-text">Your Future.</span>
+            </h2>
+            <p class="eb-main-subtitle">
+              Make informed admission decisions with comprehensive, data-driven NEET counselling eBooks.
+            </p>
+
+            <div class="eb-hero-actions">
+              <a href="javascript:void(0)" class="eb-cta-primary" onclick="window.navigate('ebooks'); return false;">
+                <span>Explore Counselling eBooks</span>
+                <i class="fa-solid fa-arrow-right"></i>
+              </a>
             </div>
 
-            <!-- RIGHT CONTENT -->
-            <!-- RIGHT CONTENT -->
-            <div class="eb-json-content">
-              <div class="eb-json-label">&#128214; PREMIUM EBOOK GUIDE</div>
-              <div class="eb-json-heading-1">Everything You Need</div>
-              <div class="eb-json-heading-2">for NEET Counselling</div>
+            <div class="eb-trust-strip">
+              <div class="eb-trust-chip">
+                <i class="fa-solid fa-bolt"></i>
+                <span>Instant Digital Access</span>
+              </div>
+              <div class="eb-trust-chip">
+                <i class="fa-solid fa-calendar"></i>
+                <span>2026 Edition</span>
+              </div>
+              <div class="eb-trust-chip">
+                <i class="fa-solid fa-layer-group"></i>
+                <span>MBBS • BDS • BAMS • BVSc</span>
+              </div>
+            </div>
+          </div>
 
-              <div class="eb-json-features">
-                <div class="eb-json-feature-card">
-                  <div class="eb-json-feature-icon"><i class="fa-solid fa-book"></i></div>
-                  <div>
-                    <p class="eb-json-feature-title">Course-wise Separate eBooks</p>
-                    <p class="eb-json-feature-desc">Dedicated guides for MBBS, BDS, BAMS &amp; BVSc with focused,
-                      course-specific insights</p>
+          <!-- Interactive 3D Product Showcase -->
+          <div class="eb-showcase-card">
+            <!-- Left: 3D Book Stage -->
+            <div class="eb-book-stage" id="ebBookStage">
+              <div class="eb-studio-glow" aria-hidden="true"></div>
+              <div class="eb-book-3d-wrap" id="ebBookTilt">
+                <div class="eb-book-3d" id="ebBookCover">
+                  <div class="eb-book-pages" aria-hidden="true"></div>
+                  <div class="eb-book-top-bar">
+                    <div class="eb-book-brand">
+                      <img src="assets/logo.webp" alt="DC NEET Counselling" loading="lazy" />
+                      <span>DC COUNSELLING</span>
+                    </div>
+                    <span class="eb-book-edition-pill">2026 EDITION</span>
                   </div>
-                </div>
-                <div class="eb-json-feature-card">
-                  <div class="eb-json-feature-icon"><i class="fa-solid fa-chart-pie"></i></div>
-                  <div>
-                    <p class="eb-json-feature-title">Category-wise Cutoff Analysis</p>
-                    <p class="eb-json-feature-desc">Detailed cutoff for each category (UR/OBC/SC/ST/EWS) with both rank
-                      &amp; score clarity</p>
+
+                  <div class="eb-book-center">
+                    <span class="eb-book-course-tag" id="ebCoverCategory">MEDICAL • MBBS</span>
+                    <h3 class="eb-book-title" id="ebCoverTitle">MBBS Counselling eBook</h3>
+                    <p class="eb-book-sub" id="ebCoverSub">3-Year Cutoffs, Seat Matrix, Fees &amp; Preference Strategy</p>
                   </div>
-                </div>
-                <div class="eb-json-feature-card">
-                  <div class="eb-json-feature-icon"><i class="fa-solid fa-chart-line"></i></div>
-                  <div>
-                    <p class="eb-json-feature-title">3-Year Trend Analysis</p>
-                    <p class="eb-json-feature-desc">Previous 3 years' cutoff data to help predict realistic admission
-                      chances</p>
-                  </div>
-                </div>
-                <div class="eb-json-feature-card">
-                  <div class="eb-json-feature-icon"><i class="fa-solid fa-building-columns"></i></div>
-                  <div>
-                    <p class="eb-json-feature-title">Complete College Directory</p>
-                    <p class="eb-json-feature-desc">State-wise and All India college list with essential details</p>
-                  </div>
-                </div>
-                <div class="eb-json-feature-card">
-                  <div class="eb-json-feature-icon"><i class="fa-solid fa-indian-rupee-sign"></i></div>
-                  <div>
-                    <p class="eb-json-feature-title">Detailed Fee Structure</p>
-                    <p class="eb-json-feature-desc">Transparent comparison of government &amp; private college fees</p>
-                  </div>
-                </div>
-                <div class="eb-json-feature-card">
-                  <div class="eb-json-feature-icon"><i class="fa-solid fa-table"></i></div>
-                  <div>
-                    <p class="eb-json-feature-title">Seat Matrix &amp; Reservation Insights</p>
-                    <p class="eb-json-feature-desc">In-depth seat distribution, quota system &amp; reservation breakdown
-                      for better choice filling</p>
+
+                  <div class="eb-book-footer">
+                    <div class="eb-book-scope" id="ebCoverScope">All India Quota &amp; State<br>Govt • Deemed • Private</div>
+                    <div class="eb-book-icon-badge" id="ebCoverIcon">
+                      <i class="fa-solid fa-user-md"></i>
+                    </div>
                   </div>
                 </div>
               </div>
+              <div class="eb-book-shadow" aria-hidden="true"></div>
+            </div>
 
-              <a href="javascript:void(0)" class="eb-json-btn"
-                onclick="window.navigate('ebooks'); return false;">&#128218;
-                Get eBook Now</a>
+            <!-- Right: Dynamic Course Details -->
+            <div class="eb-course-panel">
+              <div class="eb-course-tabs" role="tablist" aria-label="Select NEET Course Guide">
+                <button type="button" class="eb-course-tab is-active" role="tab" aria-selected="true" data-eb-course="mbbs">
+                  <i class="fa-solid fa-user-md"></i><span>MBBS</span>
+                </button>
+                <button type="button" class="eb-course-tab" role="tab" aria-selected="false" data-eb-course="bds">
+                  <i class="fa-solid fa-tooth"></i><span>BDS</span>
+                </button>
+                <button type="button" class="eb-course-tab" role="tab" aria-selected="false" data-eb-course="bams">
+                  <i class="fa-solid fa-leaf"></i><span>BAMS</span>
+                </button>
+                <button type="button" class="eb-course-tab" role="tab" aria-selected="false" data-eb-course="bvsc">
+                  <i class="fa-solid fa-paw"></i><span>BVSc</span>
+                </button>
+              </div>
+
+              <div class="eb-course-head">
+                <div>
+                  <h3 class="eb-course-heading" id="ebPanelTitle">Medical (MBBS) Counselling eBook</h3>
+                  <p class="eb-course-desc" id="ebPanelDesc">
+                    Comprehensive All India &amp; State Quota MBBS admission eBook covering 3-year cutoffs, fee structures, bond rules, and preference lists.
+                  </p>
+                </div>
+                <div class="eb-price-box">
+                  <div class="eb-price-label">eBook Price</div>
+                  <div class="eb-price-value" id="ebPanelPrice">&#8377;99</div>
+                </div>
+              </div>
+
+              <ul class="eb-course-checklist" id="ebPanelFeatures">
+                <li><i class="fa-solid fa-circle-check"></i><span>3 Years Cutoff Data Analysis</span></li>
+                <li><i class="fa-solid fa-circle-check"></i><span>Category-Wise Rank &amp; Score Clarity</span></li>
+                <li><i class="fa-solid fa-circle-check"></i><span>Govt, Deemed &amp; Private Colleges</span></li>
+                <li><i class="fa-solid fa-circle-check"></i><span>Seat Matrix &amp; Reservation Breakdown</span></li>
+                <li><i class="fa-solid fa-circle-check"></i><span>College Fees &amp; Bond Details</span></li>
+                <li><i class="fa-solid fa-circle-check"></i><span>Structured College Preference List</span></li>
+              </ul>
+
+              <div class="eb-panel-actions">
+                <button type="button" class="eb-buy-course-btn" id="ebBuyCourseBtn">
+                  <i class="fa-solid fa-bolt"></i>
+                  <span id="ebBuyBtnText">Get MBBS eBook — &#8377;99</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Asymmetric Feature Bento Grid -->
+          <div class="eb-bento-grid">
+            <!-- Large Featured Card: Cutoff Analysis + Verified Data Visualization -->
+            <div class="eb-bento-card eb-bento-wide">
+              <div class="eb-bento-icon"><i class="fa-solid fa-chart-column"></i></div>
+              <h3 class="eb-bento-title">Category-Wise &amp; Round-Wise Cutoff Analysis</h3>
+              <p class="eb-bento-desc">
+                Benchmark your rank against verified MCC &amp; State Quota closing ranks across UR, OBC, EWS, SC, and ST categories before locking choices.
+              </p>
+
+              <div class="eb-viz-box">
+                <div class="eb-viz-header">
+                  <div>
+                    <div class="eb-viz-title" id="ebVizTitle">AIIMS, New Delhi — MBBS (Open Seat Quota)</div>
+                    <div class="eb-viz-sub">Verified 2026 MCC Final Closing Ranks</div>
+                  </div>
+                  <div class="eb-viz-switch" role="group" aria-label="Switch sample college">
+                    <button type="button" class="eb-viz-btn is-active" data-eb-college="aiims">AIIMS Delhi</button>
+                    <button type="button" class="eb-viz-btn" data-eb-college="mamc">MAMC Delhi</button>
+                  </div>
+                </div>
+
+                <div class="eb-viz-bars" id="ebVizBars">
+                  <div class="eb-viz-row">
+                    <span class="eb-viz-cat">General (Open)</span>
+                    <div class="eb-viz-track"><div class="eb-viz-fill" style="width: 12%;"></div></div>
+                    <span class="eb-viz-rank">Rank 52</span>
+                  </div>
+                  <div class="eb-viz-row">
+                    <span class="eb-viz-cat">OBC</span>
+                    <div class="eb-viz-track"><div class="eb-viz-fill" style="width: 24%;"></div></div>
+                    <span class="eb-viz-rank">Rank 192</span>
+                  </div>
+                  <div class="eb-viz-row">
+                    <span class="eb-viz-cat">EWS</span>
+                    <div class="eb-viz-track"><div class="eb-viz-fill" style="width: 34%;"></div></div>
+                    <span class="eb-viz-rank">Rank 292</span>
+                  </div>
+                  <div class="eb-viz-row">
+                    <span class="eb-viz-cat">SC</span>
+                    <div class="eb-viz-track"><div class="eb-viz-fill" style="width: 78%;"></div></div>
+                    <span class="eb-viz-rank">Rank 793</span>
+                  </div>
+                  <div class="eb-viz-row">
+                    <span class="eb-viz-cat">ST</span>
+                    <div class="eb-viz-track"><div class="eb-viz-fill" style="width: 96%;"></div></div>
+                    <span class="eb-viz-rank">Rank 987</span>
+                  </div>
+                </div>
+
+                <div class="eb-viz-source">
+                  <span class="eb-viz-badge"><i class="fa-solid fa-shield-check"></i> Verified MCC Dataset</span>
+                  <span>Sample excerpt from Medical Counselling eBook</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 2: 3-Year Trend Analysis -->
+            <div class="eb-bento-card eb-bento-tall">
+              <div class="eb-bento-icon"><i class="fa-solid fa-chart-line"></i></div>
+              <h3 class="eb-bento-title">3-Year Cutoff Trend Analysis</h3>
+              <p class="eb-bento-desc">
+                Compare historical closing rank shifts across three consecutive counselling cycles to identify safe, target, and reach colleges with realistic clarity.
+              </p>
+            </div>
+
+            <!-- Card 3: Complete College Directory -->
+            <div class="eb-bento-card eb-bento-tall">
+              <div class="eb-bento-icon"><i class="fa-solid fa-building-columns"></i></div>
+              <h3 class="eb-bento-title">Complete College Directory</h3>
+              <p class="eb-bento-desc">
+                Structured state-wise and All India directory covering Government, Deemed, and Private institutions with quota eligibility and counselling authority details.
+              </p>
+            </div>
+
+            <!-- Card 4: Fee Structure & Bond -->
+            <div class="eb-bento-card eb-bento-third">
+              <div class="eb-bento-icon"><i class="fa-solid fa-indian-rupee-sign"></i></div>
+              <h3 class="eb-bento-title">Detailed Fee Structure</h3>
+              <p class="eb-bento-desc">
+                Transparent breakdown of tuition fees, hostel charges, and service bond commitments across government and private colleges.
+              </p>
+            </div>
+
+            <!-- Card 5: Seat Matrix & Reservations -->
+            <div class="eb-bento-card eb-bento-third">
+              <div class="eb-bento-icon"><i class="fa-solid fa-table-cells"></i></div>
+              <h3 class="eb-bento-title">Seat Matrix &amp; Reservations</h3>
+              <p class="eb-bento-desc">
+                Clear quota distribution across AIQ, State Quota, EWS, OBC, SC, ST, and PwD seats to plan accurate preference lists.
+              </p>
+            </div>
+
+            <!-- Card 6: Course & Round-Wise Counselling -->
+            <div class="eb-bento-card eb-bento-third">
+              <div class="eb-bento-icon"><i class="fa-solid fa-list-check"></i></div>
+              <h3 class="eb-bento-title">Course &amp; Round-Wise Insights</h3>
+              <p class="eb-bento-desc">
+                Course-specific counselling rules, Round 1 to Stray Vacancy progression, and ready-to-use preference-order frameworks.
+              </p>
             </div>
           </div>
         </div>
+
         <script>
-          document.addEventListener('DOMContentLoaded', () => {
-            const ebImg = document.querySelector('.eb-json-img');
-            if (!ebImg) return;
-
-            const ebObserver = new IntersectionObserver((entries) => {
-              if (entries[0].isIntersecting) {
-                ebImg.classList.add('is-revealed');
-                ebObserver.disconnect();
+          (function () {
+            const COURSES = {
+              mbbs: {
+                tag: 'MEDICAL • MBBS',
+                title: 'MBBS Counselling eBook',
+                sub: '3-Year Cutoffs, Seat Matrix, Fees & Preference Strategy',
+                scope: 'All India Quota & State\nGovt • Deemed • Private',
+                icon: 'fa-user-md',
+                panelTitle: 'Medical (MBBS) Counselling eBook',
+                desc: 'Comprehensive All India & State Quota MBBS admission eBook covering 3-year cutoffs, fee structures, bond rules, and preference lists.',
+                price: '₹99',
+                btnText: 'Get MBBS eBook — ₹99',
+                features: [
+                  '3 Years Cutoff Data Analysis',
+                  'Category-Wise Rank & Score Clarity',
+                  'Govt, Deemed & Private Colleges',
+                  'Seat Matrix & Reservation Breakdown',
+                  'College Fees & Bond Details',
+                  'Structured College Preference List'
+                ],
+                action: () => window.navigate('medical-options')
+              },
+              bds: {
+                tag: 'DENTAL • BDS',
+                title: 'BDS Counselling eBook',
+                sub: 'Complete Dental Cutoff Trends, Fees & Seat Matrix',
+                scope: 'All India & State Quota\nGovt • Deemed • Private',
+                icon: 'fa-tooth',
+                panelTitle: 'Dental (BDS) Counselling eBook',
+                desc: 'Focused NEET UG Dental counselling eBook with 3-year BDS cutoffs, government vs. private fee comparison, and preference planning.',
+                price: '₹149',
+                btnText: 'Get BDS eBook — ₹149',
+                features: [
+                  '3 Years BDS Cutoff Analysis',
+                  'Category-Wise Cutoff (UR/OBC/SC/ST/EWS)',
+                  'Govt, Deemed & Private Dental Colleges',
+                  'Seat Matrix & Quota Distribution',
+                  'Detailed Tuition Fee Structure',
+                  'Bond & Preference List Insights'
+                ],
+                action: () => window.openEbookPurchaseModal('Dental', 'All Courses', 149, 'Dental Cutoff eBooks')
+              },
+              bams: {
+                tag: 'AYUSH • BAMS / BHMS',
+                title: 'AYUSH Counselling eBook',
+                sub: 'BAMS, BHMS, BSMS & BUMS Cutoffs, Fees & AACCC Rules',
+                scope: 'AACCC & State AYUSH\nGovt • Deemed • Private',
+                icon: 'fa-leaf',
+                panelTitle: 'AYUSH (BAMS, BHMS, BSMS, BUMS) eBook',
+                desc: 'Complete AYUSH counselling eBook covering AACCC & State rounds, 3-year cutoffs, college directory, fees, and preference order.',
+                price: '₹199',
+                btnText: 'Get AYUSH eBook — ₹199',
+                features: [
+                  'Covers BAMS, BHMS, BSMS & BUMS',
+                  '3 Years AACCC & State Cutoff Data',
+                  'Category-Wise & College-Wise Cutoffs',
+                  'Govt & Deemed / Private Directory',
+                  'Seat Matrix & Fee Structure',
+                  'Bond Details & Preference List'
+                ],
+                action: () => window.openEbookPurchaseModal('AYUSH', 'All Courses', 199, 'AYUSH Cutoff eBooks')
+              },
+              bvsc: {
+                tag: 'VETERINARY • BVSc',
+                title: 'BVSc Counselling eBook',
+                sub: 'VCI & State Veterinary Cutoffs, Seat Matrix & Fees',
+                scope: 'VCI 15% AIQ & State\nGovt Veterinary Colleges',
+                icon: 'fa-paw',
+                panelTitle: 'Veterinary (BVSc) Counselling eBook',
+                desc: 'Dedicated Veterinary admission eBook covering VCI & State Quota cutoffs, seat matrix, fee structure, bond terms, and preference lists.',
+                price: '₹149',
+                btnText: 'Get BVSc eBook — ₹149',
+                features: [
+                  '3 Years BVSc Cutoff Analysis',
+                  'VCI & State Quota Coverage',
+                  'Category-Wise Rank Clarity',
+                  'Complete Veterinary College Directory',
+                  'Seat Matrix & Fee Structure',
+                  'Bond Details & Preference List'
+                ],
+                action: () => window.openEbookPurchaseModal('Veterinary', 'All Courses', 149, 'Veterinary Cutoff eBooks')
               }
-            }, { threshold: 0.15 });
+            };
 
-            ebObserver.observe(ebImg);
-          });
+            const VERIFIED_COLLEGES = {
+              aiims: {
+                title: 'AIIMS, New Delhi — MBBS (Open Seat Quota)',
+                rows: [
+                  { cat: 'General (Open)', rank: 'Rank 52', width: '12%' },
+                  { cat: 'OBC', rank: 'Rank 192', width: '24%' },
+                  { cat: 'EWS', rank: 'Rank 292', width: '34%' },
+                  { cat: 'SC', rank: 'Rank 793', width: '78%' },
+                  { cat: 'ST', rank: 'Rank 987', width: '96%' }
+                ]
+              },
+              mamc: {
+                title: 'MAMC, New Delhi — MBBS (All India Quota)',
+                rows: [
+                  { cat: 'General (Open)', rank: 'Rank 129', width: '10%' },
+                  { cat: 'OBC', rank: 'Rank 433', width: '18%' },
+                  { cat: 'EWS', rank: 'Rank 562', width: '22%' },
+                  { cat: 'SC', rank: 'Rank 1,834', width: '48%' },
+                  { cat: 'ST', rank: 'Rank 8,532', width: '96%' }
+                ]
+              }
+            };
+
+            let activeCourseKey = 'mbbs';
+
+            function renderCourse(key) {
+              const data = COURSES[key];
+              if (!data) return;
+              activeCourseKey = key;
+
+              const cover = document.getElementById('ebBookCover');
+              if (cover) cover.style.opacity = '0.7';
+
+              setTimeout(() => {
+                document.getElementById('ebCoverCategory').textContent = data.tag;
+                document.getElementById('ebCoverTitle').textContent = data.title;
+                document.getElementById('ebCoverSub').textContent = data.sub;
+                document.getElementById('ebCoverScope').innerHTML = data.scope.replace('\n', '<br>');
+                document.getElementById('ebCoverIcon').innerHTML = '<i class="fa-solid ' + data.icon + '"></i>';
+
+                document.getElementById('ebPanelTitle').textContent = data.panelTitle;
+                document.getElementById('ebPanelDesc').textContent = data.desc;
+                document.getElementById('ebPanelPrice').textContent = data.price;
+                document.getElementById('ebBuyBtnText').textContent = data.btnText;
+
+                const listEl = document.getElementById('ebPanelFeatures');
+                listEl.innerHTML = data.features
+                  .map(f => '<li><i class="fa-solid fa-circle-check"></i><span>' + f + '</span></li>')
+                  .join('');
+
+                if (cover) cover.style.opacity = '1';
+              }, 110);
+            }
+
+            document.querySelectorAll('#ebook-section [data-eb-course]').forEach(btn => {
+              btn.addEventListener('click', () => {
+                document.querySelectorAll('#ebook-section [data-eb-course]').forEach(b => {
+                  b.classList.remove('is-active');
+                  b.setAttribute('aria-selected', 'false');
+                });
+                btn.classList.add('is-active');
+                btn.setAttribute('aria-selected', 'true');
+                renderCourse(btn.getAttribute('data-eb-course'));
+              });
+            });
+
+            const buyBtn = document.getElementById('ebBuyCourseBtn');
+            if (buyBtn) {
+              buyBtn.addEventListener('click', () => {
+                const course = COURSES[activeCourseKey];
+                if (course && typeof course.action === 'function') course.action();
+              });
+            }
+
+            document.querySelectorAll('#ebook-section [data-eb-college]').forEach(btn => {
+              btn.addEventListener('click', () => {
+                document.querySelectorAll('#ebook-section [data-eb-college]').forEach(b => b.classList.remove('is-active'));
+                btn.classList.add('is-active');
+                const c = VERIFIED_COLLEGES[btn.getAttribute('data-eb-college')];
+                if (!c) return;
+                document.getElementById('ebVizTitle').textContent = c.title;
+                document.getElementById('ebVizBars').innerHTML = c.rows
+                  .map(r =>
+                    '<div class="eb-viz-row">' +
+                    '<span class="eb-viz-cat">' + r.cat + '</span>' +
+                    '<div class="eb-viz-track"><div class="eb-viz-fill" style="width:' + r.width + ';"></div></div>' +
+                    '<span class="eb-viz-rank">' + r.rank + '</span>' +
+                    '</div>'
+                  )
+                  .join('');
+              });
+            });
+
+            const stage = document.getElementById('ebBookStage');
+            const tilt = document.getElementById('ebBookTilt');
+            const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            if (stage && tilt && !prefersReduced) {
+              stage.addEventListener('mousemove', (e) => {
+                const rect = stage.getBoundingClientRect();
+                const x = (e.clientX - rect.left) / rect.width - 0.5;
+                const y = (e.clientY - rect.top) / rect.height - 0.5;
+                tilt.style.animation = 'none';
+                tilt.style.transform = 'rotateY(' + (x * 18 - 10).toFixed(1) + 'deg) rotateX(' + (-y * 14 + 3).toFixed(1) + 'deg)';
+              });
+              stage.addEventListener('mouseleave', () => {
+                tilt.style.transform = '';
+                tilt.style.animation = '';
+              });
+            }
+
+            const bentoCards = document.querySelectorAll('#ebook-section .eb-bento-card');
+            if (bentoCards.length && 'IntersectionObserver' in window && !prefersReduced) {
+              const obs = new IntersectionObserver((entries) => {
+                entries.forEach((entry) => {
+                  if (entry.isIntersecting) {
+                    bentoCards.forEach((card, idx) => {
+                      card.style.transitionDelay = (idx * 0.06) + 's';
+                      card.classList.add('is-revealed');
+                    });
+                    obs.disconnect();
+                  }
+                });
+              }, { threshold: 0.12 });
+              obs.observe(bentoCards[0]);
+            } else {
+              bentoCards.forEach(c => c.classList.add('is-revealed'));
+            }
+
+          })();
         </script>
       </section>
 
@@ -2811,7 +4020,8 @@
             <span>Real Experiences, Real Results</span>
           </div>
           <h2 class="rev-p-heading">Real Student <span class="rev-p-heading-highlight">Stories</span></h2>
-          <p class="rev-p-subtext">Watch how personalized NEET counselling helped students secure their dream medical seats</p>
+          <p class="rev-p-subtext">Watch how personalized NEET counselling helped students secure their dream medical
+            seats</p>
 
           <div class="rev-p-carousel-wrapper">
             <button class="rev-p-arrow left-arrow" aria-label="Scroll left"
@@ -2832,7 +4042,8 @@
                   <div class="rev-p-info-top">
                     <div class="rev-p-name">Shubkarman Singh</div>
                     <div class="rev-p-stars" aria-label="5 out of 5 stars">
-                      <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+                      <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i
+                        class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
                     </div>
                   </div>
                   <div class="rev-p-info-bottom">
@@ -2854,7 +4065,8 @@
                   <div class="rev-p-info-top">
                     <div class="rev-p-name">Pooja Singh</div>
                     <div class="rev-p-stars" aria-label="5 out of 5 stars">
-                      <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+                      <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i
+                        class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
                     </div>
                   </div>
                   <div class="rev-p-info-bottom">
@@ -2876,7 +4088,8 @@
                   <div class="rev-p-info-top">
                     <div class="rev-p-name">Sumit Pahadiya</div>
                     <div class="rev-p-stars" aria-label="5 out of 5 stars">
-                      <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+                      <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i
+                        class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
                     </div>
                   </div>
                   <div class="rev-p-info-bottom">
@@ -2898,7 +4111,8 @@
                   <div class="rev-p-info-top">
                     <div class="rev-p-name">Jivida</div>
                     <div class="rev-p-stars" aria-label="5 out of 5 stars">
-                      <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+                      <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i
+                        class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
                     </div>
                   </div>
                   <div class="rev-p-info-bottom">
@@ -2920,7 +4134,8 @@
                   <div class="rev-p-info-top">
                     <div class="rev-p-name">Aishwarya Pandey</div>
                     <div class="rev-p-stars" aria-label="5 out of 5 stars">
-                      <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+                      <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i
+                        class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
                     </div>
                   </div>
                   <div class="rev-p-info-bottom">
@@ -2942,7 +4157,8 @@
                   <div class="rev-p-info-top">
                     <div class="rev-p-name">Lokendra</div>
                     <div class="rev-p-stars" aria-label="5 out of 5 stars">
-                      <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
+                      <i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i><i
+                        class="fa-solid fa-star"></i><i class="fa-solid fa-star"></i>
                     </div>
                   </div>
                   <div class="rev-p-info-bottom">
