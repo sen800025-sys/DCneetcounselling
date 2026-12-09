@@ -109,9 +109,7 @@
     pinnedIds: new Set(),
     undoStack: [],
     redoStack: [],
-    comparisonList: [], // max 5 colleges
-    activeInspectorTab: "health", // "health", "budget", "compare", "recommendations", "profile"
-    mobileTab: "preferences", // "preferences", "discover", "insights"
+    mobileTab: "preferences", // "preferences", "discover"
     saveStatus: "saved", // "saved", "saving", "error"
     lastSavedTimestamp: null,
 
@@ -992,7 +990,7 @@
 
   function fallbackToLocalStorageMode() {
     loadFromLocalStorage();
-    state.lists = [{ id: 1, list_name: "Local Plan", colleges: state.preferences, isLocal: true }];
+    state.lists = [{ id: 1, list_name: "List 1", colleges: state.preferences, isLocal: true }];
     state.activeListId = 1;
     updateListSelectorUI();
     renderAllPanels();
@@ -1142,7 +1140,7 @@
         <div class="pm-controls-bar">
           <div class="pm-controls-left">
             <div class="pm-list-select-wrapper">
-              <label for="pmActiveListSelect" class="pm-list-select-label">Active Plan:</label>
+              <label for="pmActiveListSelect" class="pm-list-select-label">Your Lists:</label>
               <select id="pmActiveListSelect" class="pm-list-dropdown" onchange="window.pmSwitchActiveList(this.value)">
                 <option value="1">Default List</option>
               </select>
@@ -1193,12 +1191,9 @@
           <button class="pm-mobile-nav-btn" data-tab="discover" onclick="window.pmSwitchMobileTab('discover')">
             <i class="fas fa-compass"></i> Discover Colleges
           </button>
-          <button class="pm-mobile-nav-btn" data-tab="insights" onclick="window.pmSwitchMobileTab('insights')">
-            <i class="fas fa-chart-pie"></i> Insights & Budget
-          </button>
         </div>
 
-        <!-- 3-Column Master Workspace Grid -->
+        <!-- 2-Column Master Workspace Grid -->
         <div class="pm-workspace" data-active-tab="preferences">
           <!-- Column 1: Left Discovery & Multi-State Filters Panel -->
           <aside class="pm-sidebar-panel" id="pmSidebarPanel" data-tab="discover">
@@ -1381,32 +1376,6 @@
               <!-- Dynamically populated draggable preference cards -->
             </div>
           </main>
-
-          <!-- Column 3: Right Inspector & Insights Drawer Panel -->
-          <aside class="pm-inspector-panel" id="pmInspectorPanel" data-tab="insights">
-            <!-- Inspector Tabs Bar -->
-            <div class="pm-inspector-tabs">
-              <button class="pm-tab-btn active" data-tab="health" onclick="window.pmSwitchInspectorTab('health')">
-                <i class="fas fa-clipboard-check"></i> List Health / Audit
-                <span class="pm-tab-badge" id="pmHealthTabBadge">OK</span>
-              </button>
-              <button class="pm-tab-btn" data-tab="budget" onclick="window.pmSwitchInspectorTab('budget')">
-                <i class="fas fa-wallet"></i> Budget
-              </button>
-              <button class="pm-tab-btn" data-tab="compare" onclick="window.pmSwitchInspectorTab('compare')">
-                <i class="fas fa-columns"></i> Compare
-                <span class="pm-tab-badge" id="pmCompareTabBadge">0</span>
-              </button>
-              <button class="pm-tab-btn" data-tab="recommendations" onclick="window.pmSwitchInspectorTab('recommendations')">
-                <i class="fas fa-magic"></i> Smart
-              </button>
-            </div>
-
-            <!-- Tab Content Container -->
-            <div class="pm-inspector-content" id="pmInspectorContent">
-              <!-- Dynamically rendered based on activeInspectorTab -->
-            </div>
-          </aside>
         </div>
       </div>
 
@@ -1516,22 +1485,7 @@
         </div>
       </div>
 
-      <!-- 2. Full-Screen College Comparison Modal -->
-      <div class="pm-compare-table-modal" id="pmCompareModal" style="display:none;">
-        <div class="pm-compare-modal-content">
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:18px;">
-            <h2 style="font-size:20px; font-weight:800; color:var(--pm-purple-dark); margin:0;">
-              <i class="fas fa-balance-scale" style="color:var(--pm-gold-vibrant);"></i> Side-by-Side College Comparison
-            </h2>
-            <button class="pm-modal-close" onclick="window.pmCloseCompareModal()">&times;</button>
-          </div>
-          <div id="pmCompareModalBody" style="overflow-x:auto;">
-            <!-- Injected table -->
-          </div>
-        </div>
-      </div>
-
-      <!-- 3. Smart Preference Builder Modal -->
+      <!-- 2. Smart Preference Builder Modal -->
       <div class="pm-modal-overlay" id="pmSmartBuilderModal" style="display:none;">
         <div class="pm-modal" style="max-width:840px; width:95%;">
           <div class="pm-modal-header">
@@ -1914,7 +1868,6 @@
     renderCatalogSidebar();
     renderFilterChips();
     renderPreferenceBuilder();
-    renderInspectorPanel();
     updateToolbarButtons();
   }
 
@@ -2037,9 +1990,6 @@
           </div>
           ${feas.status !== 'unknown' ? `<div style="font-size:11px; margin-top:2px;"><span class="${feas.badgeClass}">${feas.label}</span></div>` : ''}
           <div class="pm-catalog-actions">
-            <button class="pm-catalog-compare-btn" onclick="window.pmToggleCompare(${col.id})">
-              <i class="fas fa-columns"></i> Compare
-            </button>
             <button class="pm-catalog-add-btn ${isAdded ? 'added' : ''}" onclick="window.pmAddCollege(${col.id})">
               ${isAdded ? '<i class="fas fa-check"></i> Added' : '<i class="fas fa-plus"></i> Add Choice'}
             </button>
@@ -2252,197 +2202,6 @@
     }).join("");
 
     initDragAndDrop();
-  }
-
-  // 4. Render Right Column: Inspector Panel (Tabbed)
-  function renderInspectorPanel() {
-    const container = document.getElementById("pmInspectorContent");
-    if (!container) return;
-
-    // Update Tab Badges
-    const healthBadge = document.getElementById("pmHealthTabBadge");
-    const compareBadge = document.getElementById("pmCompareTabBadge");
-    const health = runHealthCheck();
-
-    if (healthBadge) {
-      healthBadge.textContent = health.status === "good" ? "Good" : (health.status === "warn" ? "Warn" : "Fix");
-      healthBadge.className = `pm-tab-badge ${health.status === "good" ? 'success' : (health.status === "warn" ? 'warning' : 'danger')}`;
-    }
-    if (compareBadge) {
-      compareBadge.textContent = state.comparisonList.length;
-    }
-
-    // Render Active Tab Content
-    const tab = state.activeInspectorTab;
-
-    if (tab === "health") {
-      renderHealthTab(container, health);
-    } else if (tab === "budget") {
-      renderBudgetTab(container);
-    } else if (tab === "compare") {
-      renderCompareTab(container);
-    } else if (tab === "recommendations") {
-      renderRecommendationsTab(container);
-    }
-  }
-
-  // Tab 1: Health Check Render
-  function renderHealthTab(container, health) {
-    container.innerHTML = `
-      <div class="pm-health-summary-card ${health.status}">
-        <div style="font-size:26px;">
-          ${health.status === 'good' ? '🟢' : (health.status === 'warn' ? '🟡' : '🔴')}
-        </div>
-        <div>
-          <div style="font-size:14px; font-weight:800;">${health.title} (${health.score}/100)</div>
-          <div style="font-size:12px; opacity:0.85;">${health.summary}</div>
-        </div>
-      </div>
-
-      <h4 style="font-size:13px; font-weight:700; color:var(--pm-text-secondary); text-transform:uppercase; margin:16px 0 10px 0;">
-        Validation Audit Findings (${health.issues.length})
-      </h4>
-
-      ${health.issues.length === 0 ? `
-        <div style="padding:16px; background:var(--pm-success-bg); border:1px solid #A7F3D0; border-radius:8px; font-size:12px; color:#065F46;">
-          <i class="fas fa-check-circle"></i> No issues found! Your choice ordering adheres to admission guidelines.
-        </div>
-      ` : health.issues.map(iss => `
-        <div class="pm-issue-item ${iss.type}">
-          <div style="font-size:16px;">
-            ${iss.type === 'error' ? '⚠️' : (iss.type === 'warning' ? '⚡' : 'ℹ️')}
-          </div>
-          <div style="flex:1;">
-            <div style="font-weight:700; margin-bottom:2px;">${iss.title}</div>
-            <div>${iss.message}</div>
-            ${iss.actionText ? `<button class="pm-issue-action-btn" onclick="${iss.actionFn}">${iss.actionText} &rarr;</button>` : ''}
-          </div>
-        </div>
-      `).join("")}
-    `;
-  }
-
-  // Tab 2: Budget Planner Render
-  function renderBudgetTab(container) {
-    const budget = calculateBudgetSummary();
-    container.innerHTML = `
-      <div class="pm-budget-breakdown-card">
-        <h4 style="font-size:13px; font-weight:800; color:var(--pm-purple-dark); margin:0 0 10px 0;">
-          <i class="fas fa-calculator" style="color:var(--pm-gold-vibrant);"></i> Cost Breakdown (Avg per Choice)
-        </h4>
-        <div class="pm-budget-row">
-          <span>1st Year Tuition (Avg):</span>
-          <strong>${formatFees(budget.avgFirstYear)}</strong>
-        </div>
-        <div class="pm-budget-row">
-          <span>4.5-Year Course Tuition:</span>
-          <strong>${formatFees(budget.avgTuition4Point5)}</strong>
-        </div>
-        <div class="pm-budget-row">
-          <label style="cursor:pointer; display:flex; align-items:center; gap:6px;">
-            <input type="checkbox" ${state.hostelIncluded ? 'checked' : ''} onchange="window.pmToggleHostelEstimate(this.checked)">
-            <span>Hostel & Mess (~${formatFees(state.hostelAnnualEst || 80000)}/yr)</span>
-          </label>
-          <span>${formatFees(budget.totalHostelMess)}</span>
-        </div>
-        <div class="pm-budget-row" style="color:var(--pm-text-muted); font-size:11.5px;">
-          <span>Caution Deposit (Refundable):</span>
-          <span>${formatFees(budget.cautionDeposit)}</span>
-        </div>
-        <div class="pm-budget-row">
-          <span>Est. Total Course Cost:</span>
-          <span style="color:var(--pm-purple-primary); font-weight:800;">${formatFees(budget.avgTotalCourseCost)}</span>
-        </div>
-      </div>
-
-      <div style="margin-bottom:14px;">
-        <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700;">
-          <span>Within Annual Budget (${formatFees(budget.annualBudget)}):</span>
-          <span style="color:${budget.percentWithin >= 70 ? 'var(--pm-success)' : 'var(--pm-danger)'};">
-            ${budget.withinBudgetCount} / ${budget.count} (${budget.percentWithin}%)
-          </span>
-        </div>
-        <div class="pm-budget-progress-track">
-          <div class="pm-budget-progress-fill ${budget.percentWithin < 50 ? 'exceeded' : ''}" style="width:${budget.percentWithin}%;"></div>
-        </div>
-      </div>
-
-      <div class="pm-form-group">
-        <label class="pm-form-label">Adjust Annual Tuition Capacity</label>
-        <input type="range" class="pm-range-slider" min="5000" max="1500000" step="10000" value="${budget.annualBudget}" oninput="window.pmUpdateAnnualBudget(this.value)">
-      </div>
-
-      <div style="font-size:11px; color:var(--pm-text-muted); line-height:1.5; margin-top:14px; background:#F8FAFC; padding:10px; border-radius:8px; border:1px solid #E2E8F0;">
-        <i class="fas fa-info-circle" style="color:var(--pm-purple-vibrant);"></i> <strong>Note:</strong> Caution deposit is refundable upon degree completion and is not a permanent expenditure. Mess & hostel charges vary by room sharing type.
-      </div>
-    `;
-  }
-
-
-  // Tab 3: Compare Drawer Render
-  function renderCompareTab(container) {
-    const list = state.comparisonList || [];
-    container.innerHTML = `
-      <div class="pm-compare-header">
-        <span style="font-size:13px; font-weight:700; color:var(--pm-text-secondary); text-transform:uppercase;">
-          Selected Colleges (${list.length} / 5)
-        </span>
-        ${list.length > 0 ? `<button class="pm-compare-clear-btn" onclick="window.pmClearCompare()">Clear All</button>` : ''}
-      </div>
-
-      ${list.length === 0 ? `
-        <div style="text-align:center; padding:32px 10px; color:var(--pm-text-muted); font-size:12px;">
-          <i class="fas fa-columns" style="font-size:24px; margin-bottom:8px; opacity:0.5;"></i><br>
-          Click "Compare" on any college card in Discovery to compare up to 5 medical colleges side by side.
-        </div>
-      ` : `
-        <div class="pm-compare-card-grid">
-          ${list.map(col => `
-            <div class="pm-compare-card">
-              <button class="pm-compare-remove-btn" onclick="window.pmRemoveFromCompare(${col.id})">&times;</button>
-              <div style="font-size:13px; font-weight:700; padding-right:18px;">${escapeHtml(col.name)}</div>
-              <div style="font-size:11px; color:var(--pm-text-secondary); margin-top:4px;">
-                ${escapeHtml(col.state)} &bull; <strong>${formatFees(col.fees)}/yr</strong>
-              </div>
-            </div>
-          `).join("")}
-        </div>
-        <button class="pm-btn pm-btn-purple" style="width:100%; margin-top:14px;" onclick="window.pmOpenCompareModal()">
-          <i class="fas fa-expand-arrows-alt"></i> Open Full Comparison
-        </button>
-      `}
-    `;
-  }
-
-  // Tab 4: Smart Recommendations Render
-  function renderRecommendationsTab(container) {
-    const recs = getSmartRecommendations();
-    container.innerHTML = `
-      <div style="font-size:12px; font-weight:700; color:var(--pm-text-secondary); text-transform:uppercase; margin-bottom:12px;">
-        Algorithmic Recommendations (${recs.length})
-      </div>
-
-      ${recs.length === 0 ? `
-        <div style="text-align:center; padding:24px 10px; color:var(--pm-text-muted); font-size:12px;">
-          No pending recommendations. All relevant colleges are already in your list!
-        </div>
-      ` : recs.map(rec => `
-        <div class="pm-rec-item">
-          <div style="display:flex; justify-content:space-between; align-items:start; gap:8px;">
-            <div style="font-size:13px; font-weight:700; color:var(--pm-text-main);">${escapeHtml(rec.college.name)}</div>
-            <button class="pm-catalog-add-btn" style="flex-shrink:0;" onclick="window.pmAddCollege(${rec.college.id})">
-              <i class="fas fa-plus"></i> Add
-            </button>
-          </div>
-          <div style="font-size:11px; color:var(--pm-text-secondary); margin-top:4px;">
-            ${escapeHtml(rec.college.state)} &bull; ${formatFees(rec.college.fees)}
-          </div>
-          <div class="pm-rec-reason">
-            <i class="fas fa-lightbulb"></i> ${rec.reason}
-          </div>
-        </div>
-      `).join("")}
-    `;
   }
 
   // Drag and Drop Sorting Engine (Desktop HTML5 + Mobile Touch Event Support)
@@ -2688,7 +2447,6 @@
 
       renderPreferenceBuilder();
       renderProfileHeader();
-      renderInspectorPanel();
 
       await syncActiveListWithDB();
     }
@@ -2999,12 +2757,6 @@
     const nextMap = { dream: "target", target: "backup", backup: "dream" };
     state.customTiers[sId] = nextMap[current] || "target";
     renderPreferenceBuilder();
-  };
-
-  // Toggle Hostel Estimate
-  window.pmToggleHostelEstimate = function (checked) {
-    state.hostelIncluded = checked;
-    renderInspectorPanel();
   };
 
   // Smart Preference Builder Engine
@@ -3954,15 +3706,7 @@
   };
 
 
-  // Tab & Mobile Navigation Handlers
-  window.pmSwitchInspectorTab = function (tab) {
-    state.activeInspectorTab = tab;
-    document.querySelectorAll(".pm-tab-btn").forEach(b => {
-      b.classList.toggle("active", b.getAttribute("data-tab") === tab);
-    });
-    renderInspectorPanel();
-  };
-
+  // Mobile Navigation Handler
   window.pmSwitchMobileTab = function (tab) {
     state.mobileTab = tab;
     document.querySelectorAll(".pm-mobile-nav-btn").forEach(b => {
@@ -3980,20 +3724,6 @@
         window.scrollTo({ top: Math.max(0, navTop), behavior: "smooth" });
       }
     }
-  };
-
-  window.pmShowRecommendationsTab = function () {
-    window.pmSwitchInspectorTab("recommendations");
-  };
-
-  window.pmHighlightOverBudget = function () {
-    window.pmSwitchInspectorTab("budget");
-  };
-
-  window.pmUpdateAnnualBudget = function (val) {
-    if (!state.userDetails) state.userDetails = {};
-    state.userDetails.annualBudget = Number(val);
-    renderAllPanels();
   };
 
   // Multi-List Management
@@ -4139,125 +3869,6 @@
 
     updateListSelectorUI();
     renderAllPanels();
-  };
-
-  // College Comparison Engine
-  window.pmToggleCompare = function (id) {
-    const col = state.allColleges.find(c => Number(c.id) === Number(id));
-    if (!col) return;
-
-    const idx = state.comparisonList.findIndex(c => Number(c.id) === Number(id));
-    if (idx !== -1) {
-      state.comparisonList.splice(idx, 1);
-    } else {
-      if (state.comparisonList.length >= 5) {
-        alert("You can compare up to 5 colleges simultaneously. Please remove one to add another.");
-        return;
-      }
-      state.comparisonList.push(col);
-    }
-    renderInspectorPanel();
-  };
-
-  window.pmRemoveFromCompare = function (id) {
-    state.comparisonList = state.comparisonList.filter(c => Number(c.id) !== Number(id));
-    renderInspectorPanel();
-    const modal = document.getElementById("pmCompareModal");
-    if (modal && modal.classList.contains("open")) window.pmOpenCompareModal();
-  };
-
-  window.pmClearCompare = function () {
-    state.comparisonList = [];
-    renderInspectorPanel();
-    window.pmCloseCompareModal();
-  };
-
-  window.pmOpenCompareModal = function () {
-    const modal = document.getElementById("pmCompareModal");
-    const body = document.getElementById("pmCompareModalBody");
-    if (!modal || !body) return;
-
-    const list = state.comparisonList;
-    if (list.length === 0) {
-      alert("Please select at least 1 college to compare.");
-      return;
-    }
-
-    body.innerHTML = `
-      <table style="width:100%; border-collapse:collapse; font-size:13px; text-align:left;">
-        <thead>
-          <tr style="background:var(--pm-bg-subtle); border-bottom:2px solid var(--pm-border);">
-            <th style="padding:14px; width:160px; color:var(--pm-purple-dark); font-weight:800;">Criteria</th>
-            ${list.map(c => `
-              <th style="padding:14px; color:var(--pm-purple-dark); font-weight:800; border-left:1px solid var(--pm-border);">
-                ${escapeHtml(c.name)}
-              </th>
-            `).join("")}
-          </tr>
-        </thead>
-        <tbody>
-          <tr style="border-bottom:1px solid var(--pm-border);">
-            <td style="padding:12px; font-weight:700; background:var(--pm-bg-subtle);">State / Location</td>
-            ${list.map(c => `<td style="padding:12px; border-left:1px solid var(--pm-border);">${escapeHtml(c.state)}</td>`).join("")}
-          </tr>
-          <tr style="border-bottom:1px solid var(--pm-border);">
-            <td style="padding:12px; font-weight:700; background:var(--pm-bg-subtle);">Course</td>
-            ${list.map(c => `<td style="padding:12px; border-left:1px solid var(--pm-border); font-weight:600;">${detectCourseType(c.name)}</td>`).join("")}
-          </tr>
-          <tr style="border-bottom:1px solid var(--pm-border);">
-            <td style="padding:12px; font-weight:700; background:var(--pm-bg-subtle);">Institution Type</td>
-            ${list.map(c => `<td style="padding:12px; border-left:1px solid var(--pm-border);">${detectCollegeType(c.name, c.fees)}</td>`).join("")}
-          </tr>
-          <tr style="border-bottom:1px solid var(--pm-border); background:#FFFDF7;">
-            <td style="padding:12px; font-weight:700; color:var(--pm-gold-dark);">Annual Tuition</td>
-            ${list.map(c => `<td style="padding:12px; border-left:1px solid var(--pm-border); font-weight:800; color:var(--pm-purple-primary);">${formatFees(c.fees)}</td>`).join("")}
-          </tr>
-          <tr style="border-bottom:1px solid var(--pm-border);">
-            <td style="padding:12px; font-weight:700; background:var(--pm-bg-subtle);">Est. Total 5-Yr Cost</td>
-            ${list.map(c => {
-      const total = (Number(c.fees) || 0) * 4.5 + 300000;
-      return `<td style="padding:12px; border-left:1px solid var(--pm-border);">${formatFees(total)}</td>`;
-    }).join("")}
-          </tr>
-          <tr style="border-bottom:1px solid var(--pm-border);">
-            <td style="padding:12px; font-weight:700; background:var(--pm-bg-subtle);">Bond & Penalty</td>
-            ${list.map(c => `<td style="padding:12px; border-left:1px solid var(--pm-border); font-size:12px;">${formatBondBadge(c.bond)}</td>`).join("")}
-          </tr>
-          <tr style="border-bottom:1px solid var(--pm-border);">
-            <td style="padding:12px; font-weight:700; background:var(--pm-bg-subtle);">Feasibility</td>
-            ${list.map(c => {
-      const feas = evaluateFeasibility(c, state.userDetails.rank, state.userDetails.category);
-      return `<td style="padding:12px; border-left:1px solid var(--pm-border);"><span class="${feas.badgeClass}">${feas.label}</span></td>`;
-    }).join("")}
-          </tr>
-          <tr>
-            <td style="padding:14px; background:var(--pm-bg-subtle);">Action</td>
-            ${list.map(c => `
-              <td style="padding:14px; border-left:1px solid var(--pm-border);">
-                <button class="pm-btn pm-btn-purple" style="font-size:12px; height:34px;" onclick="window.pmAddCollege(${c.id}); window.pmCloseCompareModal();">
-                  <i class="fas fa-plus"></i> Add to Preference List
-                </button>
-              </td>
-            `).join("")}
-          </tr>
-        </tbody>
-      </table>
-    `;
-    if (modal.parentElement !== document.body) {
-      document.body.appendChild(modal);
-    }
-    modal.classList.add("open");
-    modal.style.display = "";
-    document.body.style.overflow = "hidden";
-  };
-
-  window.pmCloseCompareModal = function () {
-    const modal = document.getElementById("pmCompareModal");
-    if (modal) {
-      modal.classList.remove("open");
-      modal.style.display = "none";
-    }
-    document.body.style.overflow = "";
   };
 
   // Modals (Profile & Upgrade)

@@ -196,6 +196,26 @@ window.CollegeComponents = (function () {
         '</tbody></table></div>';
     }
 
+    var simpleMatrix = Array.isArray(seatInfo.simple_seat_matrix) ? seatInfo.simple_seat_matrix : [];
+    if (simpleMatrix.length) {
+      var simpleTitle = seatInfo.seat_matrix_title || 'MBBS Seat Matrix';
+      html +=
+        '<h3 class="ci-course-group-title">' + esc(simpleTitle) + '</h3>' +
+        '<div class="ci-table-wrap" style="margin-bottom:16px;"><table class="ci-table">' +
+        '<thead><tr><th>Seat Quota</th><th>Number of Seats</th></tr></thead>' +
+        '<tbody>' +
+        simpleMatrix.map(function (row) {
+          var rowStyle = row.is_total ? ' style="background:#FAF5FF;font-weight:700;"' : '';
+          return (
+            '<tr' + rowStyle + '>' +
+            '<td><strong>' + esc(row.quota) + '</strong></td>' +
+            '<td><strong>' + esc(row.seats) + '</strong></td>' +
+            '</tr>'
+          );
+        }).join('') +
+        '</tbody></table></div>';
+    }
+
     if (progCounts.length) {
       html +=
         '<h3 class="ci-course-group-title">Programme & Campus Overview</h3>' +
@@ -376,35 +396,37 @@ window.CollegeComponents = (function () {
     var filtered = rows.filter(function (r) { return r.quota === quota; });
     if (!filtered.length) return '';
 
-    var allYears = [2024, 2025, 2026];
+    var allYears = [];
+    filtered.forEach(function (r) {
+      var y = Number(r.academic_year);
+      if (y && allYears.indexOf(y) === -1) allYears.push(y);
+    });
+    allYears.sort(function (a, b) { return a - b; });
+    if (!allYears.length) allYears = [2024, 2025, 2026];
+
     var visibleYears = yearFilter === 'All'
       ? allYears
       : allYears.filter(function (y) { return String(y) === String(yearFilter); });
     if (!visibleYears.length) visibleYears = allYears;
 
-    var allCats = ['General', 'OBC', 'EWS', 'SC', 'ST'];
+    var allCats = [];
+    filtered.forEach(function (r) {
+      if (r.category && allCats.indexOf(r.category) === -1) allCats.push(r.category);
+    });
+    if (!allCats.length) allCats = ['General', 'OBC', 'EWS', 'SC', 'ST'];
     var categories = catFilter === 'All' ? allCats : allCats.filter(function (c) { return c === catFilter; });
 
     var map = {};
-    var sampleRow = filtered[0] || {};
     filtered.forEach(function (r) {
       map[r.category + '_' + r.academic_year] = r;
     });
 
-    var metaPills = [];
-    if (sampleRow.course) metaPills.push('Course: ' + sampleRow.course);
-    if (sampleRow.campus) metaPills.push('Campus: ' + sampleRow.campus);
-    if (sampleRow.quota) metaPills.push('Quota: ' + sampleRow.quota);
-    if (sampleRow.counselling_authority) metaPills.push('Authority: ' + sampleRow.counselling_authority);
-    if (sampleRow.examination) metaPills.push('Exam: ' + sampleRow.examination);
-
-    var metaBarHtml = metaPills.length
-      ? '<div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">' +
-        metaPills.map(function (m) {
-          return '<span class="ci-pill ci-pill-purple">' + esc(m) + '</span>';
-        }).join('') +
-        '</div>'
-      : '';
+    var noteGroups = [];
+    filtered.forEach(function (r) {
+      var g = r.notes || '';
+      if (noteGroups.indexOf(g) === -1) noteGroups.push(g);
+    });
+    var hasMultiTableGroups = noteGroups.length > 1 && noteGroups.every(function (g) { return Boolean(g); });
 
     var controlsHtml =
       '<div class="ci-cutoff-controls">' +
@@ -417,7 +439,7 @@ window.CollegeComponents = (function () {
       '    <div style="display:flex;align-items:center;gap:8px;">' +
       '      <label for="ciCutoffYearSelect" style="font-size:12.5px;font-weight:600;color:#475569;">Year:</label>' +
       '      <select id="ciCutoffYearSelect" class="ci-select" style="width:auto;height:36px;min-width:130px;">' +
-      '        <option value="All"' + (String(yearFilter) === 'All' ? ' selected' : '') + '>2024–2026</option>' +
+      '        <option value="All"' + (String(yearFilter) === 'All' ? ' selected' : '') + '>' + (allYears.length > 1 ? allYears[0] + '–' + allYears[allYears.length - 1] : allYears[0]) + '</option>' +
       allYears.map(function (yr) {
         return '<option value="' + yr + '"' + (String(yearFilter) === String(yr) ? ' selected' : '') + '>' + yr + '</option>';
       }).join('') +
@@ -435,35 +457,57 @@ window.CollegeComponents = (function () {
       '  </div>' +
       '</div>';
 
-    var tableHtml =
-      '<div class="ci-table-wrap"><table class="ci-table">' +
-      '<thead><tr>' +
-      '<th>Category</th>' +
-      visibleYears.map(function (yr) {
-        return '<th' + (yr === 2026 ? ' class="ci-latest-year-col"' : '') + '>' + yr + ' Final Closing AIR</th>';
-      }).join('') +
-      '</tr></thead>' +
-      '<tbody>' +
-      categories.map(function (cat) {
+    function buildCutoffTable(catsToRender) {
+      return (
+        '<div class="ci-table-wrap"><table class="ci-table">' +
+        '<thead><tr>' +
+        '<th>Category Allotted</th>' +
+        visibleYears.map(function (yr) {
+          return '<th' + (yr === 2026 ? ' class="ci-latest-year-col"' : '') + '>' + yr + ' Final Closing AIR</th>';
+        }).join('') +
+        '</tr></thead>' +
+        '<tbody>' +
+        catsToRender.map(function (cat) {
+          return (
+            '<tr>' +
+            '<td><strong>' + esc(cat) + '</strong></td>' +
+            visibleYears.map(function (yr) {
+              var rec = map[cat + '_' + yr];
+              var tdCls = yr === 2026 ? ' class="ci-latest-year-col"' : '';
+              if (!rec || rec.final_closing_rank === null || rec.final_closing_rank === undefined) {
+                return '<td' + tdCls + '><span style="color:#94A3B8;font-weight:600;">-</span></td>';
+              }
+              return '<td' + tdCls + '><strong>' + Number(rec.final_closing_rank).toLocaleString('en-IN') + '</strong></td>';
+            }).join('') +
+            '</tr>'
+          );
+        }).join('') +
+        '</tbody></table></div>'
+      );
+    }
+
+    var tableHtml = '';
+    if (hasMultiTableGroups) {
+      tableHtml = noteGroups.map(function (groupTitle, gIdx) {
+        var groupCats = [];
+        filtered.forEach(function (r) {
+          if (r.notes === groupTitle && groupCats.indexOf(r.category) === -1) {
+            if (catFilter === 'All' || r.category === catFilter) groupCats.push(r.category);
+          }
+        });
+        if (!groupCats.length) return '';
         return (
-          '<tr>' +
-          '<td><strong>' + esc(cat) + '</strong></td>' +
-          visibleYears.map(function (yr) {
-            var rec = map[cat + '_' + yr];
-            var tdCls = yr === 2026 ? ' class="ci-latest-year-col"' : '';
-            if (!rec || rec.final_closing_rank === null || rec.final_closing_rank === undefined) {
-              return '<td' + tdCls + '><span style="color:#94A3B8;font-weight:600;">-</span></td>';
-            }
-            return '<td' + tdCls + '><strong>' + Number(rec.final_closing_rank).toLocaleString('en-IN') + '</strong></td>';
-          }).join('') +
-          '</tr>'
+          '<h3 class="ci-course-group-title" style="margin-top:' + (gIdx === 0 ? '4px' : '18px') + ';">' + esc(groupTitle) + '</h3>' +
+          buildCutoffTable(groupCats)
         );
-      }).join('') +
-      '</tbody></table></div>';
+      }).join('');
+    } else {
+      tableHtml = buildCutoffTable(categories);
+    }
 
     var chartHtml = renderCutoffSvgChart(categories, allYears, map);
 
-    return metaBarHtml + controlsHtml + tableHtml + chartHtml;
+    return controlsHtml + tableHtml + chartHtml;
   }
 
   function renderCutoffSvgChart(categories, years, map) {
@@ -487,12 +531,14 @@ window.CollegeComponents = (function () {
     var padT = 18;
     var plotW = svgW - padL - 20;
     var plotH = svgH - padT - padB;
-    var groupW = plotW / categories.length;
-    var barW = Math.min(22, (groupW - 24) / 3);
+    var groupW = plotW / Math.max(1, categories.length);
+    var barCount = Math.max(1, years.length);
+    var barW = Math.min(26, (groupW - 24) / barCount);
 
     var barsSvg = '';
     categories.forEach(function (cat, idx) {
-      var gx = padL + idx * groupW + (groupW - barW * 3 - 8) / 2;
+      var totalBarsW = barW * barCount + Math.max(0, barCount - 1) * 4;
+      var gx = padL + idx * groupW + (groupW - totalBarsW) / 2;
       years.forEach(function (yr, yIdx) {
         var rec = map[cat + '_' + yr];
         var val = rec && rec.final_closing_rank ? rec.final_closing_rank : 0;
@@ -690,6 +736,8 @@ window.CollegeComponents = (function () {
       { label: 'Hospital Address', val: hospitalInfo.address },
       { label: 'Bed Capacity', val: hospitalInfo.bed_count },
       { label: 'Hospital Blocks', val: hospitalInfo.blocks_count },
+      { label: 'Outpatient Visits', val: hospitalInfo.outpatient_visits },
+      { label: 'Inpatient Admissions', val: hospitalInfo.inpatient_admissions },
       { label: 'Emergency Services', val: hospitalInfo.emergency_services },
       { label: 'OPD & Diagnostic Facilities', val: hospitalInfo.opd_facilities },
       { label: 'Clinical Exposure & Training', val: hospitalInfo.clinical_training || hospitalInfo.patient_exposure }

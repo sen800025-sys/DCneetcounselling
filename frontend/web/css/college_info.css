@@ -375,9 +375,12 @@ body.route-college-detail .blobs-bg {
 .ci-card-media {
   position: relative;
   height: 184px;
-  background: linear-gradient(135deg, #F3E8FF 0%, #FEF3C7 100%);
+  background: linear-gradient(135deg, #FAF5FF 0%, #F8FAFC 100%);
   overflow: hidden;
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .ci-grid.list-view .ci-card-media {
@@ -389,7 +392,7 @@ body.route-college-detail .blobs-bg {
 .ci-card-media img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
 }
 
@@ -505,7 +508,7 @@ body.route-college-detail .blobs-bg {
 
 .ci-card-stats {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   padding: 10px 12px;
   background: var(--ci-bg-body) !important;
@@ -587,8 +590,13 @@ body.route-college-detail .blobs-bg {
 }
 
 @keyframes ciShimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+  0% {
+    background-position: 200% 0;
+  }
+
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 /* ─── Pagination ───────────────────────────────────────────────────────────── */
@@ -680,13 +688,19 @@ body.route-college-detail .blobs-bg {
 .ci-profile-image-wrap {
   position: relative;
   min-height: 280px;
-  background: linear-gradient(135deg, #3B0764 0%, #6D28D9 100%);
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #FAF5FF 0%, #F8FAFC 100%);
 }
 
 .ci-profile-image-wrap img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  max-height: 360px;
+  object-fit: contain;
+  border-radius: 12px;
   display: block;
 }
 
@@ -725,6 +739,12 @@ body.route-college-detail .blobs-bg {
   gap: 10px;
   font-size: 13.5px;
   color: var(--ci-text-secondary) !important;
+  min-width: 0;
+}
+
+.ci-meta-item>div:not(.ci-meta-icon) {
+  min-width: 0;
+  flex: 1;
 }
 
 .ci-meta-icon {
@@ -780,6 +800,12 @@ body.route-college-detail .blobs-bg {
   display: flex;
   align-items: center;
   gap: 14px;
+  min-width: 0;
+}
+
+.ci-quick-stat>div:not(.ci-quick-stat-icon) {
+  min-width: 0;
+  flex: 1;
 }
 
 .ci-quick-stat-icon {
@@ -811,6 +837,9 @@ body.route-college-detail .blobs-bg {
   font-weight: 800;
   color: var(--ci-text-main) !important;
   margin-top: 2px;
+  line-height: 1.35;
+  overflow-wrap: break-word;
+  word-break: break-word;
 }
 
 /* Sticky Horizontal Profile Navigation */
@@ -898,8 +927,13 @@ body.route-college-detail .blobs-bg {
 }
 
 @keyframes ciTabFade {
-  from { opacity: 0.35; }
-  to { opacity: 1; }
+  from {
+    opacity: 0.35;
+  }
+
+  to {
+    opacity: 1;
+  }
 }
 
 .ci-overview-highlights {
@@ -921,6 +955,7 @@ body.route-college-detail .blobs-bg {
     padding: 18px 16px;
     min-height: 280px;
   }
+
   .ci-overview-highlights {
     grid-template-columns: 1fr;
   }
@@ -972,6 +1007,7 @@ body.route-college-detail .blobs-bg {
   align-items: center;
   justify-content: center;
   font-size: 15px;
+  flex-shrink: 0;
 }
 
 .ci-empty-section {
@@ -987,7 +1023,9 @@ body.route-college-detail .blobs-bg {
 /* Professional Tables */
 .ci-table-wrap {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border: 1px solid var(--ci-border);
   border-radius: var(--ci-radius-md);
 }
@@ -1226,35 +1264,44 @@ body.route-college-detail .blobs-bg {
   .ci-filter-bar {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
   .ci-grid,
   .ci-skeleton-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
   .ci-profile-header-grid {
     grid-template-columns: 1fr;
   }
+
   .ci-profile-image-wrap {
     height: 240px;
   }
+
   .ci-quick-stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
 @media (max-width: 768px) {
+
   #section-colleges,
   #section-college-detail {
     padding: 16px 12px 56px;
   }
+
   .ci-hero-card {
     padding: 20px 16px;
   }
+
   .ci-page-title {
     font-size: 24px;
   }
+
   .ci-filter-bar {
     grid-template-columns: 1fr;
   }
+
   .ci-grid,
   .ci-skeleton-grid,
   .ci-info-grid-2,
@@ -1263,22 +1310,99 @@ body.route-college-detail .blobs-bg {
   .ci-form-grid {
     grid-template-columns: 1fr;
   }
+
   .ci-grid.list-view .ci-card {
     flex-direction: column;
   }
+
   .ci-grid.list-view .ci-card-media {
     width: 100%;
     height: 180px;
   }
+
   .ci-gallery-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+
+  .ci-profile-header-body {
+    padding: 18px 16px;
+    gap: 12px;
+  }
+
+  .ci-profile-title {
+    font-size: 21px;
+  }
+
+  .ci-quick-stat-value {
+    font-size: 16px;
+  }
+
   .ci-sticky-nav-wrap {
     top: 68px;
+    padding: 6px 8px;
   }
+
+  .ci-sticky-nav {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding-bottom: 0;
+  }
+
+  .ci-sticky-nav::-webkit-scrollbar {
+    display: none;
+  }
+
   .ci-section-card {
     padding: 18px 16px;
     scroll-margin-top: 136px;
+  }
+
+  .ci-section-title {
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 640px) {
+  .ci-quick-stats {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .ci-quick-stat {
+    padding: 13px 14px;
+    gap: 12px;
+  }
+
+  .ci-quick-stat-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 16px;
+  }
+
+  .ci-quick-stat-value {
+    font-size: 15px;
+  }
+
+  .ci-hero-actions .ci-btn-whatsapp,
+  .ci-hero-actions .ci-btn-secondary {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 420px) {
+  .ci-card-stats {
+    padding: 8px 10px;
+    gap: 6px;
+  }
+
+  .ci-card-stat-val {
+    font-size: 12.5px;
+    overflow-wrap: break-word;
+  }
+
+  .ci-gallery-grid {
+    grid-template-columns: 1fr;
   }
 }
 
@@ -1665,12 +1789,14 @@ body.route-college-detail .blobs-bg {
 }
 
 @media (max-width: 768px) {
+
   .ci-course-cards-grid,
   .ci-stepper,
   .ci-doc-list,
   .ci-pros-cons-grid {
     grid-template-columns: 1fr;
   }
+
   .ci-rating-row {
     grid-template-columns: 100px 1fr 54px;
     gap: 8px;

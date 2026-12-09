@@ -36,8 +36,8 @@
   <!-- Preconnect to all critical origins FIRST -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link rel="preconnect" href="https://anqqmulbmeydetwpeudh.supabase.co" crossorigin />
-  <link rel="dns-prefetch" href="https://anqqmulbmeydetwpeudh.supabase.co" />
+  <link rel="preconnect" href="https://rlqmdylbzapyepuwncwt.supabase.co" crossorigin />
+  <link rel="dns-prefetch" href="https://rlqmdylbzapyepuwncwt.supabase.co" />
   <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
 
   <!-- Preload critical above-the-fold assets -->
@@ -64,9 +64,9 @@
     <link rel="stylesheet" href="css/dashboard.min.css?v=2026.04.24.2" />
   </noscript>
   <link rel="stylesheet" href="css/preference_maker.css?v=2026.11.28.109" />
-  <link rel="stylesheet" href="css/college_info.css?v=2026.11.28.5" />
+  <link rel="stylesheet" href="css/college_info.css?v=2026.12.09.2" />
   <link rel="stylesheet" href="css/home_redesign.css?v=2026.11.28.1" />
-  <link rel="stylesheet" href="css/home_search.css?v=2026.11.28.3" />
+  <link rel="stylesheet" href="css/home_search.css?v=2026.12.09.1" />
   <link rel="stylesheet" href="css/auth_page.css?v=2026.11.28.4" />
 
   <!-- NProgress: loaded async -->
@@ -9641,8 +9641,8 @@
   <script defer src="js/supabase-config.js?v=2026.05.11.1"></script>
   <script defer src="js/supabaseClient.js?v=2026.05.15.patch3"></script>
   <script defer src="js/app_v2.js?v=2026.11.28.7"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.6.0/jspdf.plugin.autotable.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.6.0/jspdf.plugin.autotable.min.js"></script>
   <script defer src="js/preference_maker.js?v=2026.11.28.112"></script>
 
   <!-- Auth Popup Modal -->
@@ -11772,9 +11772,30 @@
         let activeCategory = 'All';
         let visibleCount = POSTS_PER_PAGE;
 
+        async function waitForBlogSupabase(timeoutMs) {
+          if (window.supabaseClient) return true;
+          var limit = timeoutMs || 6000;
+          return new Promise(function (resolve) {
+            var elapsed = 0;
+            var timer = setInterval(function () {
+              if (window.supabaseClient) {
+                clearInterval(timer);
+                resolve(true);
+                return;
+              }
+              elapsed += 50;
+              if (elapsed >= limit) {
+                clearInterval(timer);
+                resolve(Boolean(window.supabaseClient));
+              }
+            }, 50);
+          });
+        }
+
         async function fetchBlogs() {
           try {
-            if (!window.supabaseClient) {
+            var ready = await waitForBlogSupabase(6000);
+            if (!ready || !window.supabaseClient) {
               console.error('Supabase client not initialized');
               return;
             }
@@ -12945,6 +12966,18 @@
             }
 
             try {
+              if (!window.supabaseClient) {
+                await new Promise(function (resolve) {
+                  var elapsed = 0;
+                  var t = setInterval(function () {
+                    if (window.supabaseClient || elapsed >= 6000) {
+                      clearInterval(t);
+                      resolve();
+                    }
+                    elapsed += 50;
+                  }, 50);
+                });
+              }
               let data;
               try {
                 const res = await window.supabaseClient
@@ -14187,9 +14220,9 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"></script>
   <script defer src="js/college_components.js?v=2026.11.28.5"></script>
-  <script defer src="js/college.js?v=2026.11.28.6"></script>
+  <script defer src="js/college.js?v=2026.12.09.1"></script>
   <script defer src="js/home_redesign.js?v=2026.11.28.1"></script>
-  <script defer src="js/home_search.js?v=2026.11.28.1"></script>
+  <script defer src="js/home_search.js?v=2026.12.09.1"></script>
   <script defer src="js/collegeMediaUpload.js?v=2026.11.28.2"></script>
   <script>
     document.addEventListener('DOMContentLoaded', function () {
@@ -14423,12 +14456,12 @@
     }
 
     /* Make EVERYTHING transparent to show body gradient */
-    section:not(#section-colleges *):not(#section-college-detail *),
+    section:not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
     .page-section:not(#section-preference-maker):not(#section-colleges):not(#section-college-detail),
     .main-content,
     #section-home,
     #app-root,
-    .container:not(#section-colleges *):not(#section-college-detail *),
+    .container:not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
     .hero,
     .premium-news-section,
     .services-section,
@@ -14453,14 +14486,14 @@
     }
 
     /* Force text to be readable */
-    #app-root h1:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *),
-    #app-root h2:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *),
-    #app-root h3:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *),
-    #app-root h4:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *),
-    #app-root h5:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *),
-    #app-root h6:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *),
-    #app-root .section-title:not(#section-colleges *):not(#section-college-detail *),
-    #app-root .hero-title:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *),
+    #app-root h1:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
+    #app-root h2:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
+    #app-root h3:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
+    #app-root h4:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
+    #app-root h5:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
+    #app-root h6:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
+    #app-root .section-title:not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
+    #app-root .hero-title:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
     #app-root .card-title,
     #app-root .trust-title,
     #app-root .wcu2-heading,
@@ -14473,10 +14506,10 @@
     #app-root .rev-p-heading,
     #app-root .premium-news-title,
     #app-root .card-date,
-    #app-root p:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *),
-    #app-root span:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *),
-    #app-root li:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *),
-    #app-root a:not(.btn-book-counselling):not(.md-cta-btn):not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *),
+    #app-root p:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
+    #app-root span:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
+    #app-root li:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
+    #app-root a:not(.btn-book-counselling):not(.md-cta-btn):not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
     #app-root .wcu2-feat-text h4,
     #app-root .wcu2-stat-txt h4 {
       color: #ffffff !important;

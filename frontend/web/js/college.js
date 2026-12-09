@@ -1,6 +1,6 @@
 /**
  * College Information Directory & Profile Controller
- * Connects to Supabase `public.college_information` and `public.college_cutoffs`.
+ * Connects to Supabase `public.college_information` and `public.college_reviews`.
  * Reusable for Government, Private, Deemed, Dental, AYUSH, and Veterinary colleges.
  */
 
@@ -51,6 +51,10 @@
     college: null,
     cutoffs: [],
     related: [],
+    reviews: [],
+    reviewRating: 5,
+    reviewSubmitting: false,
+    reviewMessage: null,
     tabs: [],
     activeTab: 'overview',
     selectedQuota: 'All India Quota (15%)',
@@ -60,9 +64,46 @@
   };
 
   window.collegeDataCache = window.collegeDataCache || {};
+  var dirCache = {};
+  var DIR_CACHE_TTL_MS = 5 * 60 * 1000;
+  var PROFILE_CACHE_TTL_MS = 10 * 60 * 1000;
 
   var activeDirFetchToken = 0;
   var activeProfileLoadToken = 0;
+
+  function readProfileSessionCache(slug) {
+    try {
+      var raw = sessionStorage.getItem('ci_profile_v1_' + slug);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || !parsed.data || !parsed.ts) return null;
+      if (Date.now() - parsed.ts > PROFILE_CACHE_TTL_MS) return null;
+      return parsed.data;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeProfileSessionCache(slug, college) {
+    try {
+      sessionStorage.setItem('ci_profile_v1_' + slug, JSON.stringify({ ts: Date.now(), data: college }));
+    } catch (e) {
+      // Ignore storage quota errors
+    }
+  }
+
+  function buildDirCacheKey(isAdmin) {
+    return [
+      dirState.page,
+      dirState.sortBy,
+      (dirState.search || '').trim().toLowerCase(),
+      dirState.stateFilter,
+      dirState.typeFilter,
+      dirState.courseFilter,
+      dirState.ownershipFilter,
+      isAdmin ? '1' : '0'
+    ].join('|');
+  }
 
   function waitForDependencies(timeoutMs) {
     var limit = timeoutMs || 5000;
@@ -429,6 +470,16 @@
     var pageEl = document.getElementById('ciPaginationBar');
     if (!bodyEl) return;
 
+    var cacheKey = buildDirCacheKey(dirState.isAdmin);
+    var cachedDir = dirCache[cacheKey];
+    if (cachedDir && (Date.now() - cachedDir.ts < DIR_CACHE_TTL_MS)) {
+      dirState.colleges = cachedDir.colleges;
+      dirState.totalCount = cachedDir.totalCount;
+      dirState.loading = false;
+      renderDirectoryResults();
+      return;
+    }
+
     var fetchToken = ++activeDirFetchToken;
     dirState.loading = true;
     dirState.error = null;
@@ -450,10 +501,20 @@
     }
 
     try {
-      var isAdmin = await checkAdminStatus();
-      var adminBox = document.getElementById('ciAdminHeaderActions');
-      if (adminBox) {
-        adminBox.style.display = isAdmin ? 'flex' : 'none';
+      // Do not block public directory listing on auth/admin check
+      var isAdmin = Boolean(dirState.isAdmin);
+      if (!dirState.adminChecked) {
+        checkAdminStatus().then(function (resolvedAdmin) {
+          var adminBox = document.getElementById('ciAdminHeaderActions');
+          if (adminBox) adminBox.style.display = resolvedAdmin ? 'flex' : 'none';
+          if (resolvedAdmin && !isAdmin) {
+            dirCache = {};
+            fetchDirectoryColleges();
+          }
+        });
+      } else {
+        var adminBox = document.getElementById('ciAdminHeaderActions');
+        if (adminBox) adminBox.style.display = isAdmin ? 'flex' : 'none';
       }
 
       var query = window.supabaseClient
@@ -510,6 +571,11 @@
       if (fetchToken !== activeDirFetchToken) return;
       dirState.colleges = data || [];
       dirState.totalCount = typeof count === 'number' ? count : dirState.colleges.length;
+      dirCache[buildDirCacheKey(isAdmin)] = {
+        ts: Date.now(),
+        colleges: dirState.colleges,
+        totalCount: dirState.totalCount
+      };
     } catch (err) {
       if (fetchToken !== activeDirFetchToken) return;
       console.error('[CollegeInfo] Directory fetch error:', err);
@@ -735,6 +801,75 @@
 
     var loadToken = ++activeProfileLoadToken;
 
+    function applyCollegeProfile(college) {
+      profileState.college = college;
+      profileState.cutoffs = Array.isArray(college.cutoff_information) ? college.cutoff_information : [];
+      profileState.related = [];
+      profileState.reviews = [];
+      profileState.reviewRating = 5;
+      profileState.reviewSubmitting = false;
+      profileState.reviewMessage = null;
+      profileState.activeTab = 'overview';
+      profileState.selectedQuota = 'All India Quota (15%)';
+      profileState.selectedCutoffCat = 'All';
+      profileState.selectedCutoffYear = 'All';
+      profileState.selectedGalleryCat = 'All';
+
+      window.collegeDataCache[slug] = college;
+      writeProfileSessionCache(slug, college);
+      updateSeoMetadata(college);
+      renderCollegeProfilePage(college, profileState.cutoffs, []);
+
+      // Load related colleges and reviews in background without blocking initial render
+      Promise.all([
+        window.supabaseClient
+          .from('college_information')
+          .select('id, college_name, short_name, slug, city, state, ownership, college_type, college_image, establishment_year')
+          .eq('publication_status', 'published')
+          .neq('id', college.id)
+          .limit(3),
+        window.supabaseClient
+          .from('college_reviews')
+          .select('*')
+          .eq('college_id', college.id)
+          .eq('status', 'published')
+          .order('created_at', { ascending: false })
+      ]).then(function (results) {
+        if (loadToken !== activeProfileLoadToken) return;
+        var relatedRes = results[0];
+        var reviewsRes = results[1];
+        profileState.related = (relatedRes && relatedRes.data) ? relatedRes.data : [];
+        profileState.reviews = (reviewsRes && !reviewsRes.error && Array.isArray(reviewsRes.data)) ? reviewsRes.data : [];
+
+        var relWrap = document.getElementById('ciRelatedSection');
+        if (relWrap && profileState.related.length) {
+          relWrap.innerHTML =
+            '<section class="ci-section-card" style="margin-top:20px;">' +
+            '  <div class="ci-section-head"><h2 class="ci-section-title"><span class="ci-section-icon"><i class="fa-solid fa-building-columns"></i></span>Related Colleges</h2></div>' +
+            renderRelatedColleges(profileState.related) +
+            '</section>';
+        }
+        if (profileState.activeTab === 'reviews') {
+          renderActiveTabPanel();
+        }
+      }).catch(function () { /* non-blocking */ });
+
+      if (!dirState.adminChecked) {
+        checkAdminStatus().then(function (resolvedAdmin) {
+          if (resolvedAdmin && loadToken === activeProfileLoadToken && !document.getElementById('ciProfileEditBtn')) {
+            renderCollegeProfilePage(college, profileState.cutoffs, profileState.related);
+          }
+        });
+      }
+    }
+
+    // Instant render from memory or sessionStorage cache if available
+    var cachedCollege = window.collegeDataCache[slug] || readProfileSessionCache(slug);
+    if (cachedCollege && window.CollegeComponents && window.supabaseClient) {
+      applyCollegeProfile(cachedCollege);
+      return;
+    }
+
     container.innerHTML =
       '<div class="ci-container"><div class="ci-skeleton-grid">' +
       '<div class="ci-skeleton-card"></div><div class="ci-skeleton-card"></div><div class="ci-skeleton-card"></div>' +
@@ -749,9 +884,6 @@
     }
 
     try {
-      await checkAdminStatus();
-      if (loadToken !== activeProfileLoadToken) return;
-
       var { data: college, error } = await window.supabaseClient
         .from('college_information')
         .select('*')
@@ -772,35 +904,7 @@
         return;
       }
 
-      // Fetch dedicated college_cutoffs + related colleges in parallel
-      var [cutoffRes, relatedRes] = await Promise.all([
-        window.supabaseClient
-          .from('college_cutoffs')
-          .select('*')
-          .eq('college_id', college.id)
-          .order('academic_year', { ascending: true }),
-        window.supabaseClient
-          .from('college_information')
-          .select('id, college_name, short_name, slug, city, state, ownership, college_type, college_image, establishment_year')
-          .eq('publication_status', 'published')
-          .neq('id', college.id)
-          .limit(3)
-      ]);
-
-      if (loadToken !== activeProfileLoadToken) return;
-
-      profileState.college = college;
-      profileState.cutoffs = cutoffRes.data || [];
-      profileState.related = relatedRes.data || [];
-      profileState.activeTab = 'overview';
-      profileState.selectedQuota = 'All India Quota (15%)';
-      profileState.selectedCutoffCat = 'All';
-      profileState.selectedCutoffYear = 'All';
-      profileState.selectedGalleryCat = 'All';
-
-      window.collegeDataCache[slug] = college;
-      updateSeoMetadata(college);
-      renderCollegeProfilePage(college, profileState.cutoffs, profileState.related);
+      applyCollegeProfile(college);
     } catch (err) {
       console.error('[CollegeInfo] Profile load error:', err);
       renderProfileError(err.message || 'Failed to load college profile.');
@@ -836,7 +940,9 @@
     var phone = cInfo.phone || col.contact_number || '';
     var genEmail = cInfo.general_email || col.email || '';
     var admEmail = cInfo.admission_email || '';
-    var hasDirectContact = Boolean(phone || genEmail || admEmail);
+    var websiteUrl = safeUrl(cInfo.website || col.official_website);
+    var websiteLabel = (cInfo.website || col.official_website || '').replace(/^https?:\/\//i, '').replace(/\/$/, '');
+    var hasDirectContact = Boolean(phone || genEmail || admEmail || websiteUrl);
     var fullAddress = cInfo.address || [col.address, col.city, col.state, col.pincode, col.country].filter(Boolean).join(', ');
     var mapsUrl = safeUrl(cInfo.maps_url) ||
       (fullAddress ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(col.college_name + ' ' + fullAddress) : '');
@@ -851,6 +957,7 @@
         (phone ? '      <div><strong>Phone:</strong> <a href="tel:' + esc(phone) + '" style="color:#581C87;font-weight:700;">' + esc(phone) + '</a></div>' : '') +
         (genEmail ? '      <div><strong>General Email:</strong> <a href="mailto:' + esc(genEmail) + '" style="color:#581C87;">' + esc(genEmail) + '</a></div>' : '') +
         (admEmail ? '      <div><strong>Admission Email:</strong> <a href="mailto:' + esc(admEmail) + '" style="color:#581C87;">' + esc(admEmail) + '</a></div>' : '') +
+        (websiteUrl ? '      <div><strong>Official Website:</strong> <a href="' + esc(websiteUrl) + '" target="_blank" rel="noopener noreferrer" style="color:#581C87;font-weight:600;">' + esc(websiteLabel) + '</a></div>' : '') +
         '    </div>' +
         '  </div>'
       : '  <div class="ci-subcard">' +
@@ -888,6 +995,124 @@
     );
   }
 
+  function renderPublicReviewsTab(col) {
+    var reviews = Array.isArray(profileState.reviews) ? profileState.reviews : [];
+    var total = reviews.length;
+    var sum = reviews.reduce(function (acc, r) { return acc + (Number(r.rating) || 0); }, 0);
+    var avg = total ? (sum / total).toFixed(1) : null;
+    var selectedRating = Number(profileState.reviewRating) || 5;
+
+    function starsHtml(val) {
+      var out = '';
+      for (var i = 1; i <= 5; i++) {
+        out += '<i class="' + (i <= Math.round(val) ? 'fa-solid' : 'fa-regular') + ' fa-star" style="color:#F59E0B;"></i>';
+      }
+      return out;
+    }
+
+    var summaryHtml =
+      '<div class="ci-subcard" style="margin-bottom:18px;background:#FAF5FF !important;border-color:#E9D5FF;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;">' +
+      '  <div style="display:flex;align-items:center;gap:14px;">' +
+      '    <div style="font-size:32px;font-weight:800;color:#581C87;">' + (avg ? esc(avg) : '0.0') + '<span style="font-size:16px;color:#64748B;">/5</span></div>' +
+      '    <div>' +
+      '      <div style="display:flex;gap:3px;font-size:15px;">' + starsHtml(avg || 0) + '</div>' +
+      '      <div style="font-size:13px;color:#475569;margin-top:3px;">' + (total ? 'Based on ' + total + ' public ' + (total === 1 ? 'review' : 'reviews') : 'No public reviews yet — be the first to share your experience!') + '</div>' +
+      '    </div>' +
+      '  </div>' +
+      '</div>';
+
+    var msgHtml = '';
+    if (profileState.reviewMessage) {
+      var isErr = profileState.reviewMessage.type === 'error';
+      msgHtml =
+        '<div style="margin-bottom:14px;padding:10px 14px;border-radius:10px;font-size:13.5px;font-weight:600;' +
+        (isErr ? 'background:#FEF2F2;color:#991B1B;border:1px solid #FECACA;' : 'background:#ECFDF5;color:#065F46;border:1px solid #A7F3D0;') + '">' +
+        esc(profileState.reviewMessage.text) +
+        '</div>';
+    }
+
+    var starButtonsHtml = '';
+    for (var s = 1; s <= 5; s++) {
+      var activeStar = s <= selectedRating;
+      starButtonsHtml +=
+        '<button type="button" class="ci-review-star-btn" data-rating="' + s + '" aria-label="Rate ' + s + ' out of 5" ' +
+        'style="background:transparent;border:none;cursor:pointer;font-size:22px;padding:2px 4px;color:' + (activeStar ? '#F59E0B' : '#CBD5E1') + ';">' +
+        '<i class="' + (activeStar ? 'fa-solid' : 'fa-regular') + ' fa-star"></i>' +
+        '</button>';
+    }
+
+    var formHtml =
+      '<div class="ci-subcard" style="margin-bottom:20px;">' +
+      '  <h3 class="ci-course-group-title" style="margin-top:0;margin-bottom:12px;">Write a Public Review</h3>' +
+      msgHtml +
+      '  <form id="ciPublicReviewForm" style="display:flex;flex-direction:column;gap:12px;">' +
+      '    <div class="ci-info-grid-2">' +
+      '      <div>' +
+      '        <label for="ciReviewName" style="display:block;font-size:12.5px;font-weight:600;color:#475569;margin-bottom:5px;">Your Name *</label>' +
+      '        <input type="text" id="ciReviewName" class="ci-input" placeholder="Enter your name" minlength="2" maxlength="80" required />' +
+      '      </div>' +
+      '      <div>' +
+      '        <label for="ciReviewRole" style="display:block;font-size:12.5px;font-weight:600;color:#475569;margin-bottom:5px;">Who are you? (Optional)</label>' +
+      '        <select id="ciReviewRole" class="ci-select">' +
+      '          <option value="MBBS Student">MBBS Student</option>' +
+      '          <option value="Intern / Alumni">Intern / Alumni</option>' +
+      '          <option value="PG Resident">PG Resident</option>' +
+      '          <option value="Parent">Parent</option>' +
+      '          <option value="NEET Aspirant">NEET Aspirant</option>' +
+      '          <option value="Visitor">Visitor</option>' +
+      '        </select>' +
+      '      </div>' +
+      '    </div>' +
+      '    <div>' +
+      '      <div style="font-size:12.5px;font-weight:600;color:#475569;margin-bottom:4px;">Your Rating *</div>' +
+      '      <div id="ciReviewStarPicker" style="display:inline-flex;align-items:center;gap:2px;">' + starButtonsHtml + '</div>' +
+      '    </div>' +
+      '    <div>' +
+      '      <label for="ciReviewTitle" style="display:block;font-size:12.5px;font-weight:600;color:#475569;margin-bottom:5px;">Review Title (Optional)</label>' +
+      '      <input type="text" id="ciReviewTitle" class="ci-input" placeholder="e.g. Great clinical exposure and faculty" maxlength="120" />' +
+      '    </div>' +
+      '    <div>' +
+      '      <label for="ciReviewComment" style="display:block;font-size:12.5px;font-weight:600;color:#475569;margin-bottom:5px;">Your Review *</label>' +
+      '      <textarea id="ciReviewComment" class="ci-input" rows="4" style="height:auto;padding:10px 12px;" placeholder="Share your honest experience about academics, hospital, hostel, campus..." minlength="5" maxlength="2000" required></textarea>' +
+      '    </div>' +
+      '    <div>' +
+      '      <button type="submit" class="ci-btn-primary" ' + (profileState.reviewSubmitting ? 'disabled' : '') + '>' +
+      '        <i class="fa-solid fa-paper-plane"></i> ' + (profileState.reviewSubmitting ? 'Submitting...' : 'Post Public Review') +
+      '      </button>' +
+      '    </div>' +
+      '  </form>' +
+      '</div>';
+
+    var listHtml = '';
+    if (total) {
+      listHtml =
+        '<h3 class="ci-course-group-title" style="margin-bottom:12px;">All Public Reviews (' + total + ')</h3>' +
+        '<div style="display:flex;flex-direction:column;gap:12px;">' +
+        reviews.map(function (r) {
+          var dateStr = r.created_at ? new Date(r.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' }) : '';
+          return (
+            '<div class="ci-subcard">' +
+            '  <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:6px;">' +
+            '    <div>' +
+            '      <strong style="font-size:14.5px;color:#0F172A;">' + esc(r.reviewer_name || 'Anonymous') + '</strong>' +
+            (r.reviewer_role ? ' <span class="ci-pill ci-pill-purple" style="margin-left:6px;font-size:11px;padding:2px 8px;">' + esc(r.reviewer_role) + '</span>' : '') +
+            '    </div>' +
+            '    <div style="display:flex;align-items:center;gap:8px;">' +
+            '      <span style="display:inline-flex;gap:2px;font-size:13px;">' + starsHtml(r.rating || 5) + '</span>' +
+            (dateStr ? '<span style="font-size:12px;color:#64748B;">' + esc(dateStr) + '</span>' : '') +
+            '    </div>' +
+            '  </div>' +
+            (r.title ? '<div style="font-size:14px;font-weight:700;color:#3B0764;margin-bottom:4px;">' + esc(r.title) + '</div>' : '') +
+            '  <div style="font-size:13.5px;color:#334155;line-height:1.6;white-space:pre-line;">' + esc(r.comment) + '</div>' +
+            '</div>'
+          );
+        }).join('') +
+        '</div>';
+    }
+
+    return summaryHtml + formHtml + listHtml;
+  }
+
   function renderOverviewTab(col) {
     var locationText = [col.city, col.state, col.country].filter(Boolean).join(', ');
     var recList = Array.isArray(col.recognition) ? col.recognition : [];
@@ -903,18 +1128,31 @@
     var avgRating = col.reviews_information && col.reviews_information.average_rating ? col.reviews_information.average_rating : null;
     var totalReviews = col.reviews_information && col.reviews_information.total_reviews ? col.reviews_information.total_reviews : null;
 
+    var seatInfo = col.seat_information || {};
+    var bondInfo = col.bond_information || {};
+    var hostelInfo = col.hostel_information || {};
+    var nirfInstId = col.ranking_information && col.ranking_information.institution_id ? col.ranking_information.institution_id : null;
+    var officialWebsite = col.official_website ? col.official_website.replace(/^https?:\/\//i, '').replace(/\/$/, '') : null;
+
     var highlights = [
       col.establishment_year ? { label: 'Established Year', val: String(col.establishment_year) } : null,
       (col.ownership || col.college_type) ? { label: 'College Type', val: recList.some(function (r) { return /public/i.test(String(r)); }) ? 'Public / Government Institute' : [col.ownership, col.college_type].filter(Boolean).join(' ') } : null,
       col.affiliated_university ? { label: 'University', val: col.affiliated_university } : null,
       recText && !/public/i.test(recText) ? { label: 'Recognition', val: recText } : null,
-      intakeVal ? { label: 'Annual MBBS Intake', val: intakeVal + ' Seats' } : null,
-      { label: 'MBBS Duration', val: '5.5 Years (4.5 + 1 Yr Internship)' },
+      seatInfo.nmc_college_code ? { label: 'NMC College Code', val: seatInfo.nmc_college_code } : null,
+      seatInfo.mcc_institute_code ? { label: 'MCC Institute Code', val: seatInfo.mcc_institute_code } : null,
+      seatInfo.gujarat_counselling_code ? { label: 'Counselling Code', val: seatInfo.gujarat_counselling_code } : null,
+      intakeVal ? { label: 'Annual MBBS Intake', val: seatInfo.mbbs_intake || (intakeVal + ' Seats') } : null,
+      { label: 'MBBS Duration', val: col.mbbs_duration || '5.5 Years (4.5 + 1 Yr Internship)' },
       col.admission_exam ? { label: 'Entrance Examination', val: col.admission_exam } : null,
+      seatInfo.nri_seats ? { label: 'NRI Seats', val: seatInfo.nri_seats } : null,
       campusArea ? { label: 'Campus Area', val: campusArea } : null,
       hospitalBeds ? { label: 'Hospital Beds', val: hospitalBeds } : null,
-      nirfRank ? { label: 'NIRF Medical Ranking', val: nirfRank + (col.ranking_information.nirf_year ? ' (' + col.ranking_information.nirf_year + ')' : '') } : null,
+      nirfRank ? { label: 'NIRF Medical Ranking', val: nirfRank + (col.ranking_information.nirf_year ? ' (' + col.ranking_information.nirf_year + ')' : '') + (nirfInstId ? ' • ID: ' + nirfInstId : '') } : null,
       nirfOverall ? { label: 'NIRF Overall Ranking', val: nirfOverall + (col.ranking_information.nirf_overall_year ? ' (' + col.ranking_information.nirf_overall_year + ')' : '') } : null,
+      bondInfo.mbbs_service_bond ? { label: 'MBBS Service Bond', val: [bondInfo.mbbs_service_bond, bondInfo.security_mode, bondInfo.applicable_quotas].filter(Boolean).join('. ') } : null,
+      hostelInfo.available ? { label: 'Hostel Facilities', val: hostelInfo.available } : null,
+      officialWebsite ? { label: 'Official Website', val: officialWebsite } : null,
       avgRating ? { label: 'Student Rating', val: avgRating + '/5' + (totalReviews ? ' (' + totalReviews + ' reviews)' : '') } : null
     ].filter(Boolean);
 
@@ -1020,18 +1258,6 @@
       });
     }
 
-    // 7. Infrastructure
-    var infraHtml = C().renderInfrastructureAndHostel(col.infrastructure_information, col.hostel_information, col.campus_facilities);
-    if (infraHtml) {
-      tabs.push({
-        id: 'infrastructure',
-        nav: 'Infrastructure',
-        title: 'Campus, Hostels & Infrastructure',
-        icon: 'fa-building',
-        render: function () { return infraHtml; }
-      });
-    }
-
     // 8. Hospital
     var hospitalHtml = C().renderHospitalCards(col.hospital_information);
     if (hospitalHtml) {
@@ -1044,97 +1270,14 @@
       });
     }
 
-    // 9. Placements
-    var placementHtml = C().renderPlacementSection(col.placement_data);
-    if (placementHtml) {
-      tabs.push({
-        id: 'placements',
-        nav: 'Placements',
-        title: 'Placement & Career Information',
-        icon: 'fa-briefcase-medical',
-        render: function () { return placementHtml; }
-      });
-    }
-
-    // 10. Reviews
-    var rankingHtml = C().renderRankingCards(col.ranking_information, col.recognition);
-    var reviewsHtml = C().renderReviewRatings(col.reviews_information);
-    if (rankingHtml || reviewsHtml) {
-      tabs.push({
-        id: 'reviews',
-        nav: 'Reviews',
-        title: 'Rankings & Student Ratings',
-        icon: 'fa-star',
-        render: function () {
-          return (rankingHtml ? '<div style="margin-bottom:18px;">' + rankingHtml + '</div>' : '') + reviewsHtml;
-        }
-      });
-    }
-
-    // 11. Scholarships
-    var scholarships = C().asArray(col.scholarship_information);
-    if (scholarships.length) {
-      tabs.push({
-        id: 'scholarships',
-        nav: 'Scholarships',
-        title: 'Scholarships',
-        icon: 'fa-graduation-cap',
-        render: function () {
-          return (
-            '<div class="ci-info-grid-2">' +
-            scholarships.map(function (s) {
-              return (
-                '<div class="ci-subcard">' +
-                (s.provider ? '<div class="ci-subcard-title">' + esc(s.provider) + '</div>' : '') +
-                '<div class="ci-subcard-val" style="margin-bottom:8px;">' + esc(s.name || s.title) + '</div>' +
-                (s.category ? '<div style="font-size:12.5px;color:#475569;margin-bottom:4px;"><strong>Category:</strong> ' + esc(s.category) + '</div>' : '') +
-                (s.eligibility ? '<div style="font-size:12.5px;color:#475569;margin-bottom:4px;"><strong>Eligibility:</strong> ' + esc(s.eligibility) + '</div>' : '') +
-                (s.benefits || s.amount ? '<div style="font-size:12.5px;color:#581C87;font-weight:600;margin-bottom:4px;"><strong>Benefits:</strong> ' + esc(s.benefits || s.amount) + '</div>' : '') +
-                (s.application_process ? '<div style="font-size:12.5px;color:#475569;"><strong>Application:</strong> ' + esc(s.application_process) + '</div>' : '') +
-                '</div>'
-              );
-            }).join('') +
-            '</div>'
-          );
-        }
-      });
-    }
-
-    // 12. Faculty
-    var facultyHtml = C().renderFacultyAndDepartments(col.faculty_information);
-    if (facultyHtml) {
-      tabs.push({
-        id: 'faculty',
-        nav: 'Faculty',
-        title: 'Faculty & Departments',
-        icon: 'fa-chalkboard-user',
-        render: function () { return facultyHtml; }
-      });
-    }
-
-    // 13. Gallery (hidden automatically if no images exist)
-    var galleryHtml = C().renderGallerySection(col.gallery_information, profileState.selectedGalleryCat);
-    if (galleryHtml) {
-      tabs.push({
-        id: 'gallery',
-        nav: 'Gallery',
-        title: 'College Gallery',
-        icon: 'fa-images',
-        render: function () { return C().renderGallerySection(col.gallery_information, profileState.selectedGalleryCat); }
-      });
-    }
-
-    // 14. Pros & Cons
-    var prosConsHtml = C().renderProsCons(col.pros_cons);
-    if (prosConsHtml) {
-      tabs.push({
-        id: 'pros-cons',
-        nav: 'Pros & Cons',
-        title: 'Advantages & Considerations',
-        icon: 'fa-scale-balanced',
-        render: function () { return prosConsHtml; }
-      });
-    }
+    // 10. Public Reviews
+    tabs.push({
+      id: 'reviews',
+      nav: 'Reviews',
+      title: 'Public Reviews',
+      icon: 'fa-star',
+      render: function () { return renderPublicReviewsTab(col); }
+    });
 
     // 15. FAQs
     var faqHtml = C().renderFaqAccordion(col.faq_information);
@@ -1223,6 +1366,75 @@
       });
     }
 
+    if (tabId === 'reviews') {
+      panelEl.querySelectorAll('.ci-review-star-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          profileState.reviewRating = Number(btn.getAttribute('data-rating')) || 5;
+          panelEl.querySelectorAll('.ci-review-star-btn').forEach(function (b) {
+            var val = Number(b.getAttribute('data-rating')) || 0;
+            var active = val <= profileState.reviewRating;
+            b.style.color = active ? '#F59E0B' : '#CBD5E1';
+            var icon = b.querySelector('i');
+            if (icon) icon.className = (active ? 'fa-solid' : 'fa-regular') + ' fa-star';
+          });
+        });
+      });
+
+      var revForm = panelEl.querySelector('#ciPublicReviewForm');
+      if (revForm) {
+        revForm.addEventListener('submit', async function (e) {
+          e.preventDefault();
+          if (profileState.reviewSubmitting || !window.supabaseClient) return;
+
+          var nameVal = (panelEl.querySelector('#ciReviewName').value || '').trim();
+          var roleVal = (panelEl.querySelector('#ciReviewRole').value || '').trim();
+          var titleVal = (panelEl.querySelector('#ciReviewTitle').value || '').trim();
+          var commentVal = (panelEl.querySelector('#ciReviewComment').value || '').trim();
+          var ratingVal = Number(profileState.reviewRating) || 5;
+
+          if (nameVal.length < 2 || commentVal.length < 5) {
+            profileState.reviewMessage = { type: 'error', text: 'Please enter your name (min 2 chars) and a review (min 5 chars).' };
+            renderActiveTabPanel();
+            return;
+          }
+
+          profileState.reviewSubmitting = true;
+          profileState.reviewMessage = null;
+          renderActiveTabPanel();
+
+          try {
+            var payload = {
+              college_id: col.id,
+              reviewer_name: nameVal,
+              reviewer_role: roleVal || null,
+              rating: ratingVal,
+              title: titleVal || null,
+              comment: commentVal,
+              status: 'published'
+            };
+
+            var { data: inserted, error: insertErr } = await window.supabaseClient
+              .from('college_reviews')
+              .insert([payload])
+              .select('*')
+              .single();
+
+            if (insertErr) throw insertErr;
+
+            profileState.reviews = [inserted || Object.assign({ created_at: new Date().toISOString() }, payload)].concat(profileState.reviews || []);
+            profileState.reviewRating = 5;
+            profileState.reviewMessage = { type: 'success', text: 'Thank you! Your public review has been posted.' };
+          } catch (err) {
+            console.error('[CollegeInfo] Public review submit error:', err);
+            profileState.reviewMessage = { type: 'error', text: err.message || 'Unable to submit review right now. Please try again.' };
+          } finally {
+            profileState.reviewSubmitting = false;
+            renderActiveTabPanel();
+          }
+        });
+      }
+    }
+
     if (tabId === 'faqs') {
       panelEl.querySelectorAll('.ci-faq-q').forEach(function (btn) {
         btn.addEventListener('click', function () {
@@ -1264,12 +1476,14 @@
       ? col.ownership + ' ' + col.college_type + ' College'
       : (col.ownership || col.college_type || 'Medical College');
 
-    var relatedHtml = (related && related.length)
-      ? '<section class="ci-section-card" style="margin-top:20px;">' +
-        '  <div class="ci-section-head"><h2 class="ci-section-title"><span class="ci-section-icon"><i class="fa-solid fa-building-columns"></i></span>Related Colleges</h2></div>' +
-        renderRelatedColleges(related) +
-        '</section>'
-      : '';
+    var relatedHtml = '<div id="ciRelatedSection">' +
+      ((related && related.length)
+        ? '<section class="ci-section-card" style="margin-top:20px;">' +
+          '  <div class="ci-section-head"><h2 class="ci-section-title"><span class="ci-section-icon"><i class="fa-solid fa-building-columns"></i></span>Related Colleges</h2></div>' +
+          renderRelatedColleges(related) +
+          '</section>'
+        : '') +
+      '</div>';
 
     var metaThirdItem = col.affiliated_university
       ? '<div class="ci-meta-item"><div class="ci-meta-icon"><i class="fa-solid fa-university"></i></div><div><div class="ci-meta-label">University</div><div class="ci-meta-value">' + C().formatVal(col.affiliated_university) + '</div></div></div>'

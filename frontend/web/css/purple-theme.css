@@ -13,15 +13,15 @@ section:not(#section-preference-maker):not(#section-colleges *):not(#section-col
 .updates-section,
 .animated-feature-section,
 .wcu2-stats,
-body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background:#fff"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
-body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: #fff"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
-body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background:#ffffff"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
-body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: #ffffff"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
-body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: white"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
-body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background:white"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
-body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: #FAFAFA"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
-body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: #F9F9F9"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *),
-body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: #FFF3D6"]:not(#section-preference-maker *):not(.pm-modal *):not(.pm-compare-modal-content *) {
+body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background:#fff"]:not(#section-preference-maker *):not(.pm-modal *),
+body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: #fff"]:not(#section-preference-maker *):not(.pm-modal *),
+body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background:#ffffff"]:not(#section-preference-maker *):not(.pm-modal *),
+body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: #ffffff"]:not(#section-preference-maker *):not(.pm-modal *),
+body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: white"]:not(#section-preference-maker *):not(.pm-modal *),
+body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background:white"]:not(#section-preference-maker *):not(.pm-modal *),
+body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: #FAFAFA"]:not(#section-preference-maker *):not(.pm-modal *),
+body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: #F9F9F9"]:not(#section-preference-maker *):not(.pm-modal *),
+body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: #FFF3D6"]:not(#section-preference-maker *):not(.pm-modal *) {
     background: transparent !important;
     background-color: transparent !important;
 }
@@ -31,12 +31,12 @@ body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail
     color: #ffffff !important;
 }
 
-body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) h1:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *),
-body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) h2:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *),
-body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) h3:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *),
-body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) h4:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *),
-body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) h5:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *),
-body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) h6:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *), 
+body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) h1:not(#section-preference-maker *):not(.pm-modal-overlay *):not(#pmAuthOverlay *),
+body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) h2:not(#section-preference-maker *):not(.pm-modal-overlay *):not(#pmAuthOverlay *),
+body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) h3:not(#section-preference-maker *):not(.pm-modal-overlay *):not(#pmAuthOverlay *),
+body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) h4:not(#section-preference-maker *):not(.pm-modal-overlay *):not(#pmAuthOverlay *),
+body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) h5:not(#section-preference-maker *):not(.pm-modal-overlay *):not(#pmAuthOverlay *),
+body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) h6:not(#section-preference-maker *):not(.pm-modal-overlay *):not(#pmAuthOverlay *), 
 .section-title:not(#section-preference-maker *), 
 .hero-title:not(#section-preference-maker *), 
 .card-title:not(#section-preference-maker *),
@@ -58,9 +58,9 @@ body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail
     color: #ffffff !important;
 }
 
-body:not(.route-preference-maker) p:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *), 
-body:not(.route-preference-maker) span:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *), 
-body:not(.route-preference-maker) li:not(#section-preference-maker *):not(.pm-compare-table-modal *):not(.pm-modal-overlay *):not(#pmAuthOverlay *), 
+body:not(.route-preference-maker) p:not(#section-preference-maker *):not(.pm-modal-overlay *):not(#pmAuthOverlay *), 
+body:not(.route-preference-maker) span:not(#section-preference-maker *):not(.pm-modal-overlay *):not(#pmAuthOverlay *), 
+body:not(.route-preference-maker) li:not(#section-preference-maker *):not(.pm-modal-overlay *):not(#pmAuthOverlay *), 
 .hero-subtitle, 
 .trust-subtitle, 
 .stat-card p, 

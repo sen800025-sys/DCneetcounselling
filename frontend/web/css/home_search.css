@@ -308,7 +308,8 @@
   color: #475569 !important;
 }
 
-#app-root #home-smart-search-section .hss-result-meta > span:not(.hss-result-badge) {
+#app-root #home-smart-search-section .hss-result-meta > span:not(.hss-result-badge),
+#app-root #home-smart-search-section .hss-result-meta span:not(.hss-result-badge) {
   color: #475569 !important;
 }
 
@@ -454,9 +455,29 @@
     display: none;
   }
 
+  #home-smart-search-section .hss-dropdown-header {
+    padding: 9px 12px;
+    font-size: 11px;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+
   #home-smart-search-section .hss-result-item {
     padding: 11px 12px;
     gap: 10px;
+  }
+
+  #home-smart-search-section .hss-result-name {
+    font-size: 13.5px;
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+
+  #home-smart-search-section .hss-result-meta {
+    gap: 6px;
+    font-size: 12px;
   }
 
   #home-smart-search-section .hss-result-thumb,

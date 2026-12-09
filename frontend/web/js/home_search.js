@@ -9,6 +9,9 @@
   var fetchPromise = null;
   var activeIndex = -1;
   var debounceTimer = null;
+  var HSS_CACHE_KEY = 'hss_colleges_v1';
+  var HSS_CACHE_TTL_MS = 10 * 60 * 1000;
+  var HSS_REFRESH_AFTER_MS = 2 * 60 * 1000;
 
   function esc(val) {
     if (val === null || val === undefined) return '';
@@ -78,12 +81,52 @@
     };
   }
 
-  async function loadColleges() {
-    if (cachedColleges) return cachedColleges;
-    if (fetchPromise) return fetchPromise;
+  function readSessionCache() {
+    try {
+      var raw = sessionStorage.getItem(HSS_CACHE_KEY);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.data) || !parsed.ts) return null;
+      if (Date.now() - parsed.ts > HSS_CACHE_TTL_MS) return null;
+      return parsed;
+    } catch (e) {
+      return null;
+    }
+  }
 
+  function writeSessionCache(records) {
+    try {
+      sessionStorage.setItem(HSS_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: records }));
+    } catch (e) {
+      // Ignore storage quota errors
+    }
+  }
+
+  function waitForSupabase(timeoutMs) {
+    if (window.supabaseClient) return Promise.resolve(true);
+    var limit = timeoutMs || 3000;
+    return new Promise(function (resolve) {
+      var elapsed = 0;
+      var timer = setInterval(function () {
+        if (window.supabaseClient) {
+          clearInterval(timer);
+          resolve(true);
+          return;
+        }
+        elapsed += 40;
+        if (elapsed >= limit) {
+          clearInterval(timer);
+          resolve(Boolean(window.supabaseClient));
+        }
+      }, 40);
+    });
+  }
+
+  async function fetchCollegesFromNetwork() {
+    if (fetchPromise) return fetchPromise;
     fetchPromise = (async function () {
-      if (!window.supabaseClient) return [];
+      var ready = await waitForSupabase(3000);
+      if (!ready || !window.supabaseClient) return cachedColleges || [];
       try {
         var res = await window.supabaseClient
           .from('college_information')
@@ -93,19 +136,32 @@
 
         if (res.error) {
           console.warn('[HomeSmartSearch] Supabase query error:', res.error.message);
-          return [];
+          return cachedColleges || [];
         }
         cachedColleges = (res.data || []).map(buildSearchRecord);
+        writeSessionCache(cachedColleges);
         return cachedColleges;
       } catch (err) {
         console.warn('[HomeSmartSearch] Failed to load colleges:', err);
-        return [];
+        return cachedColleges || [];
       } finally {
         fetchPromise = null;
       }
     })();
-
     return fetchPromise;
+  }
+
+  async function loadColleges() {
+    if (cachedColleges) return cachedColleges;
+    var cached = readSessionCache();
+    if (cached && cached.data.length) {
+      cachedColleges = cached.data;
+      if (Date.now() - cached.ts > HSS_REFRESH_AFTER_MS) {
+        fetchCollegesFromNetwork();
+      }
+      return cachedColleges;
+    }
+    return fetchCollegesFromNetwork();
   }
 
   function highlightMatch(text, query) {
@@ -359,6 +415,13 @@
         dropdown.classList.remove('open');
       }
     });
+
+    // Pre-warm search index when browser is idle so first tap is instant
+    if (typeof window.requestIdleCallback === 'function') {
+      window.requestIdleCallback(function () { loadColleges(); }, { timeout: 1500 });
+    } else {
+      setTimeout(function () { loadColleges(); }, 700);
+    }
   }
 
   if (document.readyState === 'loading') {
