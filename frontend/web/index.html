@@ -1019,56 +1019,91 @@
                   console.error('Failed to fetch news for slider:', err);
                 }
 
-                // Infinite Loop Drag Slider
+                // Infinite Loop Drag Slider (GPU-composited, zero layout thrashing)
                 var isDragging = false;
+                var dragMode = null; // null | 'horizontal' | 'vertical'
                 var startX = 0;
+                var startY = 0;
                 var currentTranslate = 0;
                 var prevTranslate = 0;
-                var dragStartTranslate = 0;
-                var autoScrollId = null;
+                var rafId = null;
+                var lastFrameTime = 0;
                 var resumeTimeout = null;
+                var isPaused = false;
+                var isVisible = true;
+                var cachedHalfWidth = 0;
+                var hasMoved = false;
 
-                // Half width = width of just the original cards (before cloning)
-                function getHalfWidth() {
+                function measureHalfWidth() {
                   var cards = t.querySelectorAll('.premium-news-card');
                   var half = Math.floor(cards.length / 2);
+                  if (half <= 0) {
+                    cachedHalfWidth = 0;
+                    return 0;
+                  }
+                  var gap = window.innerWidth <= 768 ? 10 : 20;
                   var totalW = 0;
                   for (var i = 0; i < half; i++) {
-                    totalW += cards[i].offsetWidth + 20; // 20 = gap
+                    totalW += cards[i].offsetWidth + gap;
                   }
+                  cachedHalfWidth = totalW;
                   return totalW;
                 }
 
+                measureHalfWidth();
+                var resizeTimer = null;
+                window.addEventListener('resize', function () {
+                  clearTimeout(resizeTimer);
+                  resizeTimer = setTimeout(measureHalfWidth, 150);
+                }, { passive: true });
+
                 function setPosition() {
-                  t.style.transform = 'translateX(' + currentTranslate + 'px)';
+                  t.style.transform = 'translate3d(' + currentTranslate.toFixed(2) + 'px, 0, 0)';
                 }
 
-                // Seamless loop reset
+                // Seamless loop reset using cached width
                 function wrapPosition() {
-                  var halfW = getHalfWidth();
+                  var halfW = cachedHalfWidth || measureHalfWidth();
                   if (halfW <= 0) return;
-                  // When scrolled past all original cards, jump back seamlessly
-                  if (Math.abs(currentTranslate) >= halfW) {
+                  if (currentTranslate <= -halfW) {
                     currentTranslate += halfW;
-                  }
-                  // When dragged right past start, jump to second half
-                  if (currentTranslate > 0) {
+                  } else if (currentTranslate > 0) {
                     currentTranslate -= halfW;
                   }
                 }
 
-                function startAutoScroll() {
-                  stopAutoScroll();
-                  autoScrollId = setInterval(function () {
-                    currentTranslate -= 1;
+                function tickAutoScroll(ts) {
+                  if (!rafId) return;
+                  if (!lastFrameTime) lastFrameTime = ts;
+                  var dt = Math.min(ts - lastFrameTime, 50);
+                  lastFrameTime = ts;
+
+                  var homeEl = document.getElementById('section-home');
+                  var homeActive = !homeEl || homeEl.classList.contains('active');
+
+                  if (!isPaused && !isDragging && isVisible && !document.hidden && homeActive) {
+                    // ~33.3 px/sec (matches 1px per 30ms)
+                    currentTranslate -= (dt * 0.0333);
                     wrapPosition();
                     setPosition();
-                  }, 30);
+                  }
+                  rafId = requestAnimationFrame(tickAutoScroll);
+                }
+
+                function startAutoScroll() {
+                  isPaused = false;
+                  if (!rafId) {
+                    lastFrameTime = 0;
+                    rafId = requestAnimationFrame(tickAutoScroll);
+                  }
                 }
 
                 function stopAutoScroll() {
-                  clearInterval(autoScrollId);
-                  autoScrollId = null;
+                  isPaused = true;
+                  if (rafId) {
+                    cancelAnimationFrame(rafId);
+                    rafId = null;
+                  }
                 }
 
                 function pauseAndResume() {
@@ -1077,21 +1112,22 @@
                   resumeTimeout = setTimeout(startAutoScroll, 3000);
                 }
 
+                if ('IntersectionObserver' in window) {
+                  var trackObserver = new IntersectionObserver(function (entries) {
+                    isVisible = entries[0].isIntersecting;
+                  }, { threshold: 0.01 });
+                  trackObserver.observe(w);
+                }
+
                 // Mouse drag
-                var mouseStartX = 0;
-                var mouseStartY = 0;
                 t.addEventListener('mousedown', function (e) {
                   isDragging = true;
+                  hasMoved = false;
                   startX = e.pageX;
-                  mouseStartX = e.pageX;
-                  mouseStartY = e.pageY;
                   prevTranslate = currentTranslate;
-                  dragStartTranslate = currentTranslate;
                   t.classList.add('is-dragging');
                   pauseAndResume();
                 });
-
-                var hasMoved = false;
 
                 document.addEventListener('mousemove', function (e) {
                   if (!isDragging) return;
@@ -1120,31 +1156,38 @@
                   }
                 });
 
-                // Touch
-                var touchStartX = 0;
-                var touchStartY = 0;
+                // Touch (passive so native vertical scroll is never blocked)
                 t.addEventListener('touchstart', function (e) {
+                  if (!e.touches || !e.touches.length) return;
                   isDragging = true;
+                  dragMode = null;
+                  hasMoved = false;
                   startX = e.touches[0].clientX;
-                  touchStartX = e.touches[0].clientX;
-                  touchStartY = e.touches[0].clientY;
+                  startY = e.touches[0].clientY;
                   prevTranslate = currentTranslate;
-                  dragStartTranslate = currentTranslate;
-                  t.classList.add('is-dragging');
                   pauseAndResume();
                 }, { passive: true });
 
                 t.addEventListener('touchmove', function (e) {
-                  if (!isDragging) return;
-                  var moved = e.touches[0].clientX - startX;
-                  if (Math.abs(moved) > 5) hasMoved = true;
-                  currentTranslate = prevTranslate + moved;
+                  if (!isDragging || !e.touches || !e.touches.length) return;
+                  var dx = e.touches[0].clientX - startX;
+                  var dy = e.touches[0].clientY - startY;
+                  if (!dragMode) {
+                    if (Math.abs(dx) < 6 && Math.abs(dy) < 6) return;
+                    dragMode = Math.abs(dy) > Math.abs(dx) ? 'vertical' : 'horizontal';
+                    if (dragMode === 'horizontal') {
+                      t.classList.add('is-dragging');
+                    }
+                  }
+                  if (dragMode !== 'horizontal') return;
+                  if (Math.abs(dx) > 6) hasMoved = true;
+                  currentTranslate = prevTranslate + dx;
                   wrapPosition();
                   setPosition();
-                }, { passive: false });
+                }, { passive: true });
 
                 t.addEventListener('touchend', function () {
-                  setTimeout(function () { isDragging = false; }, 50);
+                  setTimeout(function () { isDragging = false; dragMode = null; }, 50);
                   t.classList.remove('is-dragging');
                   prevTranslate = currentTranslate;
                   pauseAndResume();
@@ -1158,25 +1201,18 @@
 
                 // Handle card clicks via event delegation on the track
                 t.addEventListener('click', function (e) {
-                  console.log('News track clicked', { isDragging, hasMoved });
-
                   if (hasMoved) {
-                    console.log('Click ignored due to drag');
                     hasMoved = false;
                     return;
                   }
 
-                  // Reset moved flag
                   hasMoved = false;
 
-                  // Find the clicked card
                   var card = e.target.closest('.premium-news-card');
                   if (!card) return;
 
                   var link = card.getAttribute('data-link');
                   var nav = card.getAttribute('data-nav');
-
-                  console.log('Card data:', { link, nav });
 
                   if (link) {
                     window.open(link, '_blank');
@@ -1201,58 +1237,6 @@
 
 
         </div>
-
-        <!-- JavaScript for Smooth Infinite Auto-Scroll -->
-        <script>
-          document.addEventListener('DOMContentLoaded', () => {
-            const track = document.getElementById('newsTrack');
-            const wrapper = document.getElementById('newsTrackWrapper');
-
-            if (!track) return;
-
-            // Clone the cards so we can seamlessly loop them multiples times
-            // to ensure we always have enough content flowing off screen
-            const cards = Array.from(track.children);
-
-            // We clone the cards 2 times to guarantee we have enough horizontal width 
-            for (let i = 0; i < 2; i++) {
-              cards.forEach(card => {
-                const clone = card.cloneNode(true);
-                track.appendChild(clone);
-              });
-            }
-
-            let currentTranslate = 0;
-            const moveAmount = 0.5; // smooth slow auto-scroll speed
-            let isPaused = false;
-            let animId;
-
-            // Setup hover to pause
-            wrapper.addEventListener('mouseenter', () => { isPaused = true; });
-            wrapper.addEventListener('mouseleave', () => { isPaused = false; });
-
-            function animateScroll() {
-              if (!isPaused) {
-                currentTranslate -= moveAmount;
-
-                // When we've scrolled exactly one set of cards, reset
-                // 5 cards + 20px gap each = width of one set
-                // Actually calculating exact scrollWidth / 3 since we appended 2 sets
-                const singleSetWidth = track.scrollWidth / 3;
-
-                if (Math.abs(currentTranslate) >= singleSetWidth) {
-                  currentTranslate = 0;
-                }
-
-                track.style.transform = `translateX(${currentTranslate}px)`;
-              }
-              animId = requestAnimationFrame(animateScroll);
-            }
-
-            // Start animation
-            animId = requestAnimationFrame(animateScroll);
-          });
-        </script>
       </section>
 
       <!-- ├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É├â┬ó├óΓé¼┬ó├é┬É -->
@@ -1708,7 +1692,7 @@
           <!-- RIGHT -->
           <div class="wcu2-right">
             <img src="assets/doctorsss-removebg-preview555.webp" alt="Why Choose DC NEET Counselling"
-              class="wcu2-dd-img" loading="lazy" />
+              class="wcu2-dd-img" loading="lazy" decoding="async" />
           </div>
 
         </div><!-- /wcu2-wrap -->
@@ -2128,7 +2112,7 @@
             <!-- RIGHT SIDE: IMAGE -->
             <div>
               <img src="assets/dd transperent555.webp" alt="Smart Counselling Illustration" class="ps-json-img"
-                loading="lazy" />
+                loading="lazy" decoding="async" />
             </div>
           </div>
         </div>
@@ -3543,7 +3527,8 @@
             const stage = document.getElementById('ebBookStage');
             const tilt = document.getElementById('ebBookTilt');
             const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            if (stage && tilt && !prefersReduced) {
+            const canHover = !window.matchMedia || window.matchMedia('(hover: hover)').matches;
+            if (stage && tilt && !prefersReduced && canHover) {
               stage.addEventListener('mousemove', (e) => {
                 const rect = stage.getBoundingClientRect();
                 const x = (e.clientX - rect.left) / rect.width - 0.5;
@@ -4035,7 +4020,7 @@
                 <div class="rev-p-img-wrap">
                   <span class="rev-p-badge"><i class="fa-solid fa-circle-check"></i> Verified Story</span>
                   <img src="https://img.youtube.com/vi/1CM9rp1RWJg/maxresdefault.jpg" alt="Shubkarman Singh"
-                    class="rev-p-img" loading="lazy" />
+                    class="rev-p-img" loading="lazy" decoding="async" />
                   <div class="rev-p-play"></div>
                 </div>
                 <div class="rev-p-info">
@@ -4058,7 +4043,7 @@
                 <div class="rev-p-img-wrap">
                   <span class="rev-p-badge"><i class="fa-solid fa-circle-check"></i> Verified Story</span>
                   <img src="https://img.youtube.com/vi/gg9jktcWyD4/maxresdefault.jpg" alt="Pooja Singh"
-                    class="rev-p-img" loading="lazy" />
+                    class="rev-p-img" loading="lazy" decoding="async" />
                   <div class="rev-p-play"></div>
                 </div>
                 <div class="rev-p-info">
@@ -4081,7 +4066,7 @@
                 <div class="rev-p-img-wrap">
                   <span class="rev-p-badge"><i class="fa-solid fa-circle-check"></i> Verified Story</span>
                   <img src="https://img.youtube.com/vi/rtYtKhuwZWs/maxresdefault.jpg" alt="Sumit Pahadiya"
-                    class="rev-p-img" loading="lazy" />
+                    class="rev-p-img" loading="lazy" decoding="async" />
                   <div class="rev-p-play"></div>
                 </div>
                 <div class="rev-p-info">
@@ -4104,7 +4089,7 @@
                 <div class="rev-p-img-wrap">
                   <span class="rev-p-badge"><i class="fa-solid fa-circle-check"></i> Verified Story</span>
                   <img src="https://img.youtube.com/vi/IL0JsOlMDQg/maxresdefault.jpg" alt="Jivida" class="rev-p-img"
-                    loading="lazy" />
+                    loading="lazy" decoding="async" />
                   <div class="rev-p-play"></div>
                 </div>
                 <div class="rev-p-info">
@@ -4127,7 +4112,7 @@
                 <div class="rev-p-img-wrap">
                   <span class="rev-p-badge"><i class="fa-solid fa-circle-check"></i> Verified Story</span>
                   <img src="https://img.youtube.com/vi/O2LEjloy1xQ/maxresdefault.jpg" alt="Aishwarya Pandey"
-                    class="rev-p-img" loading="lazy" />
+                    class="rev-p-img" loading="lazy" decoding="async" />
                   <div class="rev-p-play"></div>
                 </div>
                 <div class="rev-p-info">
@@ -4150,7 +4135,7 @@
                 <div class="rev-p-img-wrap">
                   <span class="rev-p-badge"><i class="fa-solid fa-circle-check"></i> Verified Story</span>
                   <img src="https://img.youtube.com/vi/8A7G4tTo9_U/maxresdefault.jpg" alt="Lokendra" class="rev-p-img"
-                    loading="lazy" />
+                    loading="lazy" decoding="async" />
                   <div class="rev-p-play"></div>
                 </div>
                 <div class="rev-p-info">
@@ -16611,20 +16596,121 @@
     .order-card-premium .order-id-label {
       color: rgba(255, 255, 255, 0.5) !important;
     }
+
+    /* Mobile Home Page Scroll & GPU Performance Optimizations */
+    @media (max-width: 768px) {
+      body {
+        background-attachment: scroll !important;
+      }
+
+      #section-home .news-track-wrapper {
+        -webkit-mask-image: none !important;
+        mask-image: none !important;
+        touch-action: pan-y;
+      }
+
+      #section-home .news-track {
+        will-change: transform;
+        backface-visibility: hidden;
+      }
+
+      #section-home .premium-news-card,
+      #section-home .wcu2-feat,
+      #section-home .wcu2-stat,
+      #section-home .ps-json-card,
+      #section-home .card-date,
+      #section-home .premium-news-btn,
+      #app-root #ebook-section .eb-showcase-card,
+      #app-root #ebook-section .eb-bento-card,
+      #app-root #ebook-section .eb-cta-secondary,
+      #app-root #section-home .rev-p-card,
+      #app-root #section-home .rev-p-badge,
+      #app-root #section-home .rev-p-play,
+      #app-root #section-home .cta-neet-card {
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+      }
+
+      #section-home .premium-news-card,
+      #section-home .wcu2-feat,
+      #section-home .wcu2-stat,
+      #section-home .ps-json-card {
+        background: rgba(45, 16, 94, 0.88) !important;
+      }
+
+      #app-root #ebook-section .eb-showcase-card,
+      #app-root #ebook-section .eb-bento-card {
+        background: rgba(30, 12, 68, 0.9) !important;
+      }
+
+      #app-root #section-home .rev-p-badge {
+        background: rgba(18, 6, 40, 0.9) !important;
+      }
+
+      #app-root #section-home .rev-p-play {
+        background: rgba(18, 6, 40, 0.84) !important;
+      }
+
+      #app-root #section-home .cta-neet-card {
+        background: linear-gradient(135deg, rgba(32, 11, 68, 0.97) 0%, rgba(58, 18, 112, 0.95) 52%, rgba(24, 8, 52, 0.98) 100%) !important;
+      }
+
+      #app-root #ebook-section .eb-studio-glow {
+        filter: none !important;
+        opacity: 0.65;
+      }
+
+      #app-root #ebook-section .eb-book-3d-wrap {
+        animation: none !important;
+        transform: rotateY(-12deg) rotateX(3deg) !important;
+      }
+
+      #section-home .wcu2-dd-img.is-revealed {
+        animation: wcu2-enter 0.6s ease-out forwards !important;
+      }
+
+      #app-root #section-home .rev-p-heading-highlight,
+      #app-root #section-home .cta-neet-title-accent {
+        filter: none !important;
+      }
+
+      #app-root #section-home .cta-neet-grid-overlay {
+        -webkit-mask-image: none !important;
+        mask-image: none !important;
+        opacity: 0.45;
+      }
+
+      #app-root #section-home .cta-neet-live-dot {
+        animation: none !important;
+        box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.25);
+      }
+
+      #app-root #section-home .rev-p-grid {
+        -webkit-overflow-scrolling: touch;
+        touch-action: pan-x pan-y;
+      }
+    }
   </style>
 
   <script>
-    // Glassmorphism Scroll Effect
+    // Glassmorphism Scroll Effect (passive + rAF-throttled)
     window.addEventListener("DOMContentLoaded", function () {
       var header = document.getElementById("header-container");
       if (header) {
+        var lastScrolled = null;
+        var ticking = false;
         window.addEventListener("scroll", function () {
-          if (window.scrollY > 50) {
-            header.classList.add("scrolled");
-          } else {
-            header.classList.remove("scrolled");
-          }
-        });
+          if (ticking) return;
+          ticking = true;
+          requestAnimationFrame(function () {
+            var isScrolled = window.scrollY > 50;
+            if (isScrolled !== lastScrolled) {
+              lastScrolled = isScrolled;
+              header.classList.toggle("scrolled", isScrolled);
+            }
+            ticking = false;
+          });
+        }, { passive: true });
       }
     });
   </script>
@@ -16838,7 +16924,7 @@
         }
       }
 
-      window.addEventListener('scroll', checkScroll);
+      window.addEventListener('scroll', checkScroll, { passive: true });
       // Also check immediately in case the page is very short
       checkScroll();
     });
