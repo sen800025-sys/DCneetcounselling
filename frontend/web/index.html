@@ -25,13 +25,84 @@
   </script>
   <meta charset="UTF-8" />
   <base href="/" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+  <meta name="author" content="DC NEET Counselling" />
+  <meta name="theme-color" content="#321366" />
   <meta name="description"
-    content="DC NEET Counselling helps students achieve their dream medical colleges through expert guidance, data-driven predictions, and personalized support." />
+    content="DC NEET Counselling helps students achieve their dream medical colleges through expert guidance, AIQ & state NEET rank prediction, preference list maker, college cutoffs, and personalized support." />
   <meta name="keywords"
-    content="NEET counselling, MBBS admission India, NEET college predictor, medical admission guidance" />
+    content="NEET counselling, MBBS admission India, NEET college predictor, NEET rank predictor, NEET preference list maker, MCC counselling, medical admission guidance, AYUSH counselling" />
   <title>DC NEET Counselling - Expert Medical Admission Guidance</title>
+  <link rel="canonical" href="https://dcneetcounselling.com/" />
   <link rel="icon" type="image/webp" href="assets/logo.webp" />
+  <link rel="apple-touch-icon" href="https://dcneetcounselling.com/assets/logo.webp" />
+
+  <!-- Open Graph / Social Meta -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="DC NEET Counselling" />
+  <meta property="og:locale" content="en_IN" />
+  <meta property="og:title" content="DC NEET Counselling - Expert Medical Admission Guidance" />
+  <meta property="og:description"
+    content="DC NEET Counselling helps students achieve their dream medical colleges through expert guidance, AIQ & state NEET rank prediction, preference list maker, college cutoffs, and personalized support." />
+  <meta property="og:url" content="https://dcneetcounselling.com/" />
+  <meta property="og:image" content="https://dcneetcounselling.com/assets/logo.webp" />
+  <meta property="og:image:alt" content="DC NEET Counselling Logo" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="DC NEET Counselling - Expert Medical Admission Guidance" />
+  <meta name="twitter:description"
+    content="Expert NEET UG/PG medical admission guidance, AIQ & state rank predictor, college information directory, and preference maker." />
+  <meta name="twitter:image" content="https://dcneetcounselling.com/assets/logo.webp" />
+
+  <!-- Global Structured Data (Organization & WebSite Search) -->
+  <script id="dc-global-schema" type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "EducationalOrganization",
+          "@id": "https://dcneetcounselling.com/#organization",
+          "name": "DC NEET Counselling",
+          "url": "https://dcneetcounselling.com/",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "https://dcneetcounselling.com/assets/logo.webp"
+          },
+          "email": "support@dcneetcounselling.com",
+          "telephone": "+91-8000258339",
+          "address": {
+            "@type": "PostalAddress",
+            "streetAddress": "H-301 Keshavpura Sector-7",
+            "addressLocality": "Kota",
+            "addressRegion": "Rajasthan",
+            "postalCode": "324009",
+            "addressCountry": "IN"
+          },
+          "sameAs": [
+            "https://www.instagram.com/dcneetcounselling?igsh=NThhZXFhbHQzODJ5",
+            "https://youtube.com/@drchetan_sen?si=iHunHyVvHKmxwuyW",
+            "https://t.me/DCNEETCOUNSELLING2025"
+          ]
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://dcneetcounselling.com/#website",
+          "url": "https://dcneetcounselling.com/",
+          "name": "DC NEET Counselling",
+          "publisher": {
+            "@id": "https://dcneetcounselling.com/#organization"
+          },
+          "potentialAction": {
+            "@type": "SearchAction",
+            "target": "https://dcneetcounselling.com/colleges?q={search_term_string}",
+            "query-input": "required name=search_term_string"
+          }
+        }
+      ]
+    }
+  </script>
 
   <!-- Preconnect to all critical origins FIRST -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -42,7 +113,7 @@
 
   <!-- Preload critical above-the-fold assets -->
   <link rel="preload" href="assets/logo.webp" as="image" type="image/webp" />
-  <link rel="preload" href="css/bundle.min.css?v=2026.11.28.7" as="style" />
+  <link rel="preload" href="css/bundle.min.css?v=2026.12.11.1" as="style" />
 
   <!-- Google Fonts: Plus Jakarta Sans, Inter & Poppins with font-display:swap -->
   <link
@@ -50,7 +121,7 @@
     rel="stylesheet" />
 
   <!-- Critical Stylesheets (Bundled & Minified) -->
-  <link rel="stylesheet" href="css/bundle.min.css?v=2026.11.28.7" />
+  <link rel="stylesheet" href="css/bundle.min.css?v=2026.12.11.1" />
 
   <!-- Non-critical CSS: FontAwesome loaded async to not block render -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" media="print"
@@ -60,15 +131,14 @@
   </noscript>
 
   <!-- Deferred: Dashboard CSS (not needed for initial paint) -->
-  <link rel="stylesheet" href="css/dashboard.min.css?v=2026.04.24.2" media="print" onload="this.media='all'" />
+  <link rel="stylesheet" href="css/dashboard.min.css?v=2026.12.11.1" media="print" onload="this.media='all'" />
   <noscript>
-    <link rel="stylesheet" href="css/dashboard.min.css?v=2026.04.24.2" />
+    <link rel="stylesheet" href="css/dashboard.min.css?v=2026.12.11.1" />
   </noscript>
   <link rel="stylesheet" href="css/preference_maker.css?v=2026.12.10.1" />
   <link rel="stylesheet" href="css/college_info.css?v=2026.12.09.2" />
   <link rel="stylesheet" href="css/blog.css?v=2026.12.10.8" />
   <link rel="stylesheet" href="css/blog_detail.css?v=2026.12.10.8" />
-  <link rel="stylesheet" href="css/home_redesign.css?v=2026.11.28.1" />
   <link rel="stylesheet" href="css/home_search.css?v=2026.12.09.1" />
   <link rel="stylesheet" href="css/auth_page.css?v=2026.11.28.4" />
 
@@ -226,6 +296,17 @@
         }
         if (!isPopState) {
           var targetUrl = "/#" + route;
+          if (route === "home") {
+            targetUrl = "/";
+          } else if (route === "colleges") {
+            targetUrl = "/colleges";
+          } else if (route.startsWith("college/")) {
+            targetUrl = "/colleges/" + route.slice("college/".length);
+          } else if (route === "blog") {
+            targetUrl = "/blog";
+          } else if (route.startsWith("blog/")) {
+            targetUrl = "/blog/" + route.slice("blog/".length);
+          }
           if (window.location.pathname + window.location.hash !== targetUrl) {
             window.history.pushState(null, null, targetUrl);
           }
@@ -271,7 +352,12 @@
         return;
       }
 
-      // Priority 2: Clean SEO paths for College Information (/colleges and /colleges/<slug>)
+      // Priority 2: Clean SEO paths for College Information, Blog, and Core Sections
+      var cleanRoutes = [
+        'predictor', 'preference-maker', 'counselling', 'ebooks',
+        'about', 'contact', 'news', 'terms', 'privacy-policy', 'refund-policy',
+        'medical-pricing', 'ayush-pricing', 'veterinary-pricing', 'combo-pricing', 'medical-options'
+      ];
       if (!hash && path === 'colleges') {
         window.navigate("colleges", true);
         return;
@@ -279,6 +365,19 @@
       if (!hash && path.startsWith('colleges/')) {
         var slug = path.split('/')[1];
         window.navigate(slug ? ("college/" + slug) : "colleges", true);
+        return;
+      }
+      if (!hash && path === 'blog') {
+        window.navigate("blog", true);
+        return;
+      }
+      if (!hash && path.startsWith('blog/')) {
+        var blogSlug = path.slice('blog/'.length).split('?')[0].replace(/\/+$/, '');
+        window.navigate(blogSlug ? ("blog/" + blogSlug) : "blog", true);
+        return;
+      }
+      if (!hash && cleanRoutes.indexOf(path) !== -1) {
+        window.navigate(path, true);
         return;
       }
 
@@ -1596,6 +1695,26 @@
 
             .wcu2-stat-divider {
               display: none;
+            }
+          }
+
+          @media (max-width: 600px) {
+            #wcu-premium-heading .hl-line {
+              width: 100% !important;
+            }
+            #wcu-premium-heading .hl-line-inner {
+              white-space: normal !important;
+              width: auto !important;
+              border-right: none !important;
+              animation: none !important;
+            }
+            .wcu2-heading {
+              font-size: clamp(24px, 7vw, 32px);
+            }
+            .wcu2-stats {
+              grid-template-columns: 1fr;
+              padding: 12px;
+              gap: 10px;
             }
           }
 
@@ -4895,7 +5014,20 @@
               }
 
               .ah-title {
-                font-size: 2.5rem;
+                font-size: 2.15rem;
+              }
+
+              .about-page-wrapper {
+                padding: 56px 14px;
+              }
+
+              .tc-image-placeholder {
+                width: 150px;
+                height: 185px;
+              }
+
+              #app-root .tc-name {
+                font-size: 1.4rem;
               }
             }
           </style>
@@ -5047,7 +5179,7 @@
 
               <div style="
                 display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+                grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
                 gap: 20px;
                 max-width: 900px;
                 margin: 0 auto;
@@ -5168,7 +5300,7 @@
 
               <div class="stagger-in" style="
                 display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+                grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
                 gap: 20px;
                 max-width: 1000px;
                 margin: 0 auto;
@@ -5607,7 +5739,7 @@
 
               <div style="
                 display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+                grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
                 gap: 20px;
                 max-width: 1000px;
                 margin: 0 auto;
@@ -6019,7 +6151,7 @@
 
               <div style="
                 display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+                grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
                 gap: 20px;
                 max-width: 1000px;
                 margin: 0 auto;
@@ -6399,7 +6531,7 @@
 
               <div style="
                 display: grid;
-                grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+                grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
                 gap: 30px;
                 max-width: 800px;
                 margin: 0 auto;
@@ -7071,9 +7203,16 @@
 
               .cp-left,
               .cp-right {
-                padding: 30px;
+                padding: 28px 20px;
                 margin: 0;
                 border-radius: 0;
+                min-width: 0;
+                width: 100%;
+                box-sizing: border-box;
+              }
+
+              .contact-page-wrapper {
+                padding: 56px 14px;
               }
 
               .cp-left {
@@ -8066,6 +8205,13 @@
           .ep-btn-secondary {
             height: 42px !important;
             font-size: 14px !important;
+          }
+        }
+
+        @media (max-width: 420px) {
+          .ep-tablet-preview {
+            width: 82%;
+            height: 250px;
           }
         }
 
@@ -11159,6 +11305,18 @@
             right: -100px;
           }
         }
+
+        @media (max-width: 420px) {
+          .predictor-title {
+            font-size: 27px;
+          }
+          .predictor-score-display {
+            font-size: 42px;
+          }
+          .predictor-rank-display {
+            font-size: 32px;
+          }
+        }
       </style>
 
       <div class="predictor-glow-circle"></div>
@@ -11560,7 +11718,7 @@
   <script defer src="js/supabase.js?v=2026.04.24.1"></script>
   <script defer src="js/supabase-config.js?v=2026.05.11.1"></script>
   <script defer src="js/supabaseClient.js?v=2026.05.15.patch3"></script>
-  <script defer src="js/app_v2.js?v=2026.12.10.8"></script>
+  <script defer src="js/app_v2.js?v=2026.12.11.1"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script defer
     src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.6.0/jspdf.plugin.autotable.min.js"></script>
@@ -11660,7 +11818,7 @@
 
     <button onclick="window.signInWithGoogle()"
       style="width: 100%; padding: 10px; background: #ffffff; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; font-weight: 600; color: #334155; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: inherit; transition: box-shadow 0.2s;">
-      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" width="18" height="18" />
+      <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="Google" width="18" height="18" />
       Continue with Google
     </button>
 
@@ -11933,7 +12091,7 @@
         <input type="text" class="eb-input" name="full_name" placeholder="Enter your full name" required />
       </div>
 
-      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
+      <div class="cb-two-col" style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px;">
         <div>
           <label class="eb-label">Category</label>
           <input type="text" class="eb-input" name="category" placeholder="Enter your category (e.g. OBC)" required />
@@ -12948,7 +13106,7 @@
         </div>
 
         <div id="newsGrid"
-          style="display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px;">
+          style="display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 20px;">
           <!-- Skeleton Loading UI -->
           <div class="premium-news-card news-skeleton"
             style="min-height: 200px; opacity: 0.7; animation: pulse 1.5s infinite;">
@@ -13254,7 +13412,7 @@
           <h1 id="nd-title"
             style="font-size: 32px; font-weight: 800; color: #ffffff; margin-bottom: 24px; line-height: 1.2;"></h1>
 
-          <img id="nd-image" src=""
+          <img id="nd-image" src="" alt="NEET Counselling News Update"
             style="width: 100%; height: auto; max-height: 400px; object-fit: cover; border-radius: 16px; margin-bottom: 30px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); display: none;">
 
           <div id="nd-html"
@@ -13995,7 +14153,7 @@
       <div class="dc-ft-col">
         <div
           style="display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 20px; color: #111; justify-content: inherit;">
-          <img src="assets/logo.webp" alt="Logo" style="height: 40px; width: 40px; border-radius: 50%;" />
+          <img src="assets/logo.webp" alt="DC NEET Counselling Logo" style="height: 40px; width: 40px; border-radius: 50%;" />
           DC NEET COUNSELLING
         </div>
         <div class="dc-ft-text">Your trusted partner for NEET counselling. Expert guidance, better choices, brighter
@@ -14016,24 +14174,26 @@
       <!-- COL 2: Quick Links -->
       <div class="dc-ft-col">
         <div class="dc-ft-title">Quick Links</div>
-        <a href="https://www.nta.ac.in/" target="_blank" class="dc-ft-link"><i class="fa-solid fa-chevron-right"></i>
+        <a href="https://www.nta.ac.in/" target="_blank" rel="noopener noreferrer" class="dc-ft-link"><i class="fa-solid fa-chevron-right"></i>
           NTA Official Website</a>
-        <a href="https://exams.nta.ac.in/NEET/" target="_blank" class="dc-ft-link"><i
+        <a href="https://exams.nta.ac.in/NEET/" target="_blank" rel="noopener noreferrer" class="dc-ft-link"><i
             class="fa-solid fa-chevron-right"></i> NTA NEET Website</a>
-        <a href="https://mcc.nic.in/" target="_blank" class="dc-ft-link"><i class="fa-solid fa-chevron-right"></i> MCC
+        <a href="https://mcc.nic.in/" target="_blank" rel="noopener noreferrer" class="dc-ft-link"><i class="fa-solid fa-chevron-right"></i> MCC
           Counselling (MBBS & BDS)</a>
-        <a href="https://aaccc.gov.in/" target="_blank" class="dc-ft-link"><i class="fa-solid fa-chevron-right"></i>
+        <a href="https://aaccc.gov.in/" target="_blank" rel="noopener noreferrer" class="dc-ft-link"><i class="fa-solid fa-chevron-right"></i>
           AYUSH Counselling (BAMS, BHMS, BUMS)</a>
-        <a href="javascript:void(0)" onclick="window.navigate('terms'); return false;" class="dc-ft-link"><i
+        <a href="/#terms" onclick="window.navigate('terms'); return false;" class="dc-ft-link"><i
             class="fa-solid fa-chevron-right"></i> Terms and Conditions</a>
-        <a href="javascript:void(0)" onclick="window.navigate('privacy-policy'); return false;" class="dc-ft-link"><i
+        <a href="/#privacy-policy" onclick="window.navigate('privacy-policy'); return false;" class="dc-ft-link"><i
             class="fa-solid fa-chevron-right"></i> Privacy Policy</a>
-        <a href="javascript:void(0)" onclick="window.navigate('refund-policy'); return false;" class="dc-ft-link"><i
+        <a href="/#refund-policy" onclick="window.navigate('refund-policy'); return false;" class="dc-ft-link"><i
             class="fa-solid fa-chevron-right"></i> Refund Policy</a>
-        <a href="javascript:void(0)" class="dc-ft-link"><i class="fa-solid fa-chevron-right"></i> FAQs</a>
-        <a href="javascript:void(0)" onclick="window.navigate('blog'); return false;" class="dc-ft-link"><i
+        <a href="/#how-it-works" onclick="window.navigate('home'); setTimeout(function(){ var el = document.getElementById('how-it-works'); if(el) el.scrollIntoView({behavior:'smooth'}); }, 100); return false;" class="dc-ft-link"><i class="fa-solid fa-chevron-right"></i> Why Choose Us</a>
+        <a href="/blog" onclick="window.navigate('blog'); return false;" class="dc-ft-link"><i
             class="fa-solid fa-chevron-right"></i> Blogs</a>
-        <a href="javascript:void(0)" class="dc-ft-link"><i class="fa-solid fa-chevron-right"></i> Sitemap</a>
+        <a href="/colleges" onclick="window.navigate('colleges'); return false;" class="dc-ft-link"><i
+            class="fa-solid fa-chevron-right"></i> College Directory</a>
+        <a href="/sitemap.xml" target="_blank" rel="noopener" class="dc-ft-link"><i class="fa-solid fa-chevron-right"></i> Sitemap</a>
       </div>
 
       <!-- COL 3: Contact & Help -->
@@ -14500,10 +14660,9 @@
 
   <script defer src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"></script>
   <script defer src="js/college_components.js?v=2026.12.10.1"></script>
-  <script defer src="js/college.js?v=2026.12.09.1"></script>
+  <script defer src="js/college.js?v=2026.12.11.1"></script>
   <script defer src="js/blog.js?v=2026.12.10.8"></script>
-  <script defer src="js/blog_detail.js?v=2026.12.10.8"></script>
-  <script defer src="js/home_redesign.js?v=2026.11.28.1"></script>
+  <script defer src="js/blog_detail.js?v=2026.12.11.1"></script>
   <script defer src="js/home_search.js?v=2026.12.09.1"></script>
   <script defer src="js/collegeMediaUpload.js?v=2026.11.28.2"></script>
   <script>

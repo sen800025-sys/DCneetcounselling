@@ -172,13 +172,17 @@
       el.setAttribute('content', content);
     }
 
+    setMeta('meta[name="robots"]', 'name', 'robots', 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
     setMeta('meta[name="description"]', 'name', 'description', description);
     setMeta('meta[property="og:title"]', 'property', 'og:title', title);
     setMeta('meta[property="og:description"]', 'property', 'og:description', description);
     setMeta('meta[property="og:type"]', 'property', 'og:type', 'website');
     setMeta('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
+    setMeta('meta[name="twitter:title"]', 'name', 'twitter:title', title);
+    setMeta('meta[name="twitter:description"]', 'name', 'twitter:description', description);
     if (safeUrl(col.college_image)) {
       setMeta('meta[property="og:image"]', 'property', 'og:image', safeUrl(col.college_image));
+      setMeta('meta[name="twitter:image"]', 'name', 'twitter:image', safeUrl(col.college_image));
     }
 
     var canonical = document.head.querySelector('link[rel="canonical"]');

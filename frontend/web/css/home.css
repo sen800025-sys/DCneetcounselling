@@ -932,7 +932,7 @@
 /* Chaining fadeRight (0.9s duration) with float loop */
 .animated-feature-section.visible .wcu-img {
     animation: wcu-fade-right 0.9s ease-out forwards, 
-wcu-float4sease-in-outinfinite0.9s;
+        wcu-float 4s ease-in-out infinite 0.9s;
 }
 
 /* Hover override */
@@ -960,6 +960,15 @@ wcu-float4sease-in-outinfinite0.9s;
   .trust-indicators { order: 6; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 30px; width: 100%; }
   .trust-item { width: 100%; justify-content: center; text-align: center; flex-direction: column; gap: 6px; }
   .trust-divider { display: none; }
+}
+
+@media (max-width: 480px) {
+  .top-news-bar { padding: 0 12px; margin-bottom: 24px; }
+  .hero-container { padding: 14px 12px; gap: 16px; }
+  .hl-line { font-size: clamp(26px, 8vw, 34px); }
+  .hl-line-inner { white-space: normal; word-break: break-word; }
+  .hero-subtitle { font-size: 14.5px; margin-top: 16px !important; }
+  .trust-indicators { gap: 10px; margin-top: 20px; }
 }
 
 

@@ -211,7 +211,7 @@
     else if (data.keywords) kws.push(data.keywords);
     if (kws.length > 0) metaKeywords.content = kws.join(', ');
 
-    const canonicalUrl = 'https://dcneetcounselling.com/#blog/' + slug;
+    const canonicalUrl = 'https://dcneetcounselling.com/blog/' + slug;
     let canonical = document.querySelector('link[rel="canonical"]');
     if (!canonical) {
       canonical = document.createElement('link');
@@ -219,6 +219,29 @@
       document.head.appendChild(canonical);
     }
     canonical.href = canonicalUrl;
+
+    function setSeoMeta(selector, attr, key, content) {
+      if (!content) return;
+      let el = document.head.querySelector(selector);
+      if (!el) {
+        el = document.createElement('meta');
+        el.setAttribute(attr, key);
+        document.head.appendChild(el);
+      }
+      el.setAttribute('content', content);
+    }
+
+    const seoDesc = data.meta_description || data.short_description || '';
+    const seoImg = data.image_url || data.thumbnail_url || 'https://dcneetcounselling.com/assets/logo.webp';
+    setSeoMeta('meta[name="robots"]', 'name', 'robots', 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1');
+    setSeoMeta('meta[property="og:type"]', 'property', 'og:type', 'article');
+    setSeoMeta('meta[property="og:title"]', 'property', 'og:title', title);
+    setSeoMeta('meta[property="og:description"]', 'property', 'og:description', seoDesc);
+    setSeoMeta('meta[property="og:url"]', 'property', 'og:url', canonicalUrl);
+    setSeoMeta('meta[property="og:image"]', 'property', 'og:image', seoImg);
+    setSeoMeta('meta[name="twitter:title"]', 'name', 'twitter:title', title);
+    setSeoMeta('meta[name="twitter:description"]', 'name', 'twitter:description', seoDesc);
+    setSeoMeta('meta[name="twitter:image"]', 'name', 'twitter:image', seoImg);
 
     const oldSchema = document.getElementById('blog-schema');
     if (oldSchema) oldSchema.remove();
@@ -249,7 +272,7 @@
         '@type': 'BreadcrumbList',
         'itemListElement': [
           { '@type': 'ListItem', 'position': 1, 'name': 'Home', 'item': 'https://dcneetcounselling.com/' },
-          { '@type': 'ListItem', 'position': 2, 'name': 'Blog', 'item': 'https://dcneetcounselling.com/#blog' },
+          { '@type': 'ListItem', 'position': 2, 'name': 'Blog', 'item': 'https://dcneetcounselling.com/blog' },
           { '@type': 'ListItem', 'position': 3, 'name': data.title, 'item': canonicalUrl }
         ]
       }
@@ -1305,12 +1328,19 @@
       await loadBlogArticle(extractedSlug);
     };
 
-    // Trigger load if landed directly on #blog/<slug>
+    // Trigger load if landed directly on #blog/<slug> or /blog/<slug>
+    const cleanPath = window.location.pathname.replace(/^\/|\/$/g, '');
     if (window.location.hash.startsWith('#blog/')) {
       const initialSlug = window.location.hash.slice('#blog/'.length).split('?')[0].replace(/\/+$/, '');
       if (initialSlug) {
         window.currentBlogSlug = initialSlug;
         window.navigate('blog/' + initialSlug, true);
+      }
+    } else if (!window.location.hash && cleanPath.startsWith('blog/')) {
+      const pathSlug = cleanPath.slice('blog/'.length).split('?')[0].replace(/\/+$/, '');
+      if (pathSlug) {
+        window.currentBlogSlug = pathSlug;
+        window.navigate('blog/' + pathSlug, true);
       }
     }
   });

@@ -24,25 +24,25 @@
 <header id="header-container" class="main-header">
     <nav class="navbar">
         <!-- Logo -->
-        <a href="#" class="logo-btn" data-route="home" onclick="event.preventDefault(); window.navigate('home');">
+        <a href="/" class="logo-btn" data-route="home" onclick="event.preventDefault(); window.navigate('home');">
             <img src="assets/logo.webp" alt="DC NEET Counselling" class="nav-logo-img" fetchpriority="high">
         </a>
 
         <!-- Center Pill Navigation (Desktop Untouched) -->
         <div class="nav-pill-horizontal">
             <ul class="nav-pill-container" id="navLinks">
-                <li><a href="#" data-route="home" class="nav-pill-link" onclick="event.preventDefault(); window.navigate('home');">Home</a></li>
-                <li><a href="#" data-route="predictor" class="nav-pill-link" onclick="event.preventDefault(); window.navigate('predictor');">Predictor</a></li>
-                <li><a href="#" data-route="preference-maker" class="nav-pill-link" onclick="event.preventDefault(); window.navigate('preference-maker');">Preference Maker</a></li>
-                <li><a href="#" data-route="colleges" class="nav-pill-link" onclick="event.preventDefault(); window.navigate('colleges');">College Information</a></li>
-                <li><a href="#" data-route="blog" class="nav-pill-link" onclick="event.preventDefault(); window.navigate('blog');">Blog</a></li>
-                <li><a href="#" data-route="ebooks" class="nav-pill-link" onclick="event.preventDefault(); window.navigate('ebooks');">eBooks</a></li>
-                <li><a href="https://drive.google.com/file/d/12n7Fbsd55cpUojD5AYrbubiOmV7dhokB/view?usp=sharing" target="_blank" class="nav-pill-link">Brochure</a></li>
+                <li><a href="/" data-route="home" class="nav-pill-link" onclick="event.preventDefault(); window.navigate('home');">Home</a></li>
+                <li><a href="/#predictor" data-route="predictor" class="nav-pill-link" onclick="event.preventDefault(); window.navigate('predictor');">Predictor</a></li>
+                <li><a href="/#preference-maker" data-route="preference-maker" class="nav-pill-link" onclick="event.preventDefault(); window.navigate('preference-maker');">Preference Maker</a></li>
+                <li><a href="/colleges" data-route="colleges" class="nav-pill-link" onclick="event.preventDefault(); window.navigate('colleges');">College Information</a></li>
+                <li><a href="/blog" data-route="blog" class="nav-pill-link" onclick="event.preventDefault(); window.navigate('blog');">Blog</a></li>
+                <li><a href="/#ebooks" data-route="ebooks" class="nav-pill-link" onclick="event.preventDefault(); window.navigate('ebooks');">eBooks</a></li>
+                <li><a href="https://drive.google.com/file/d/12n7Fbsd55cpUojD5AYrbubiOmV7dhokB/view?usp=sharing" target="_blank" rel="noopener noreferrer" class="nav-pill-link">Brochure</a></li>
                 <li class="nav-dropdown-item">
-                    <a href="#" data-route="contact" class="nav-pill-link nav-dropdown-trigger" onclick="event.preventDefault(); window.navigate('contact');">Contact Us <span class="nav-caret" aria-hidden="true">▾</span></a>
+                    <a href="/#contact" data-route="contact" class="nav-pill-link nav-dropdown-trigger" onclick="event.preventDefault(); window.navigate('contact');">Contact Us <span class="nav-caret" aria-hidden="true">▾</span></a>
                     <div class="nav-pill-dropdown" role="menu">
-                        <a href="#" data-route="contact" class="nav-dropdown-link" role="menuitem" onclick="event.preventDefault(); window.navigate('contact');">Contact Us</a>
-                        <a href="#" data-route="about" class="nav-dropdown-link" role="menuitem" onclick="event.preventDefault(); window.navigate('about');">About Us</a>
+                        <a href="/#contact" data-route="contact" class="nav-dropdown-link" role="menuitem" onclick="event.preventDefault(); window.navigate('contact');">Contact Us</a>
+                        <a href="/#about" data-route="about" class="nav-dropdown-link" role="menuitem" onclick="event.preventDefault(); window.navigate('about');">About Us</a>
                     </div>
                 </li>
             </ul>
@@ -50,10 +50,10 @@
 
         <!-- Action Buttons / Auth (Desktop Untouched) -->
         <div class="nav-actions" id="authContainer">
-            <a href="#" class="btn-book-counselling" onclick="event.preventDefault(); window.navigate('counselling');">Book Counselling</a>
+            <a href="/#counselling" class="btn-book-counselling" onclick="event.preventDefault(); window.navigate('counselling');">Book Counselling</a>
             
             <div id="authWrapper" style="display: flex; align-items: center; gap: 12px; position: relative;">
-                <a href="#" id="loginBtn" class="btn-ghost" onclick="event.preventDefault(); window.navigate('login');" style="text-decoration: none; font-weight: 600; color: #4b5563;">Login</a>
+                <a href="/#login" id="loginBtn" class="btn-ghost" onclick="event.preventDefault(); window.navigate('login');" style="text-decoration: none; font-weight: 600; color: #4b5563;">Login</a>
                 
                 <!-- Cart Icon + Badge -->
                 <button id="cartBtnNavbar" class="cart-nav-btn" aria-label="View Cart" onclick="window.navigate('cart')" style="display: none; position: relative; background: none; border: none; padding: 8px; cursor: pointer; color: #4b5563;">
