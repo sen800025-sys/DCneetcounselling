@@ -45,7 +45,8 @@
   <link rel="preload" href="css/bundle.min.css?v=2026.11.28.7" as="style" />
 
   <!-- Google Fonts: Plus Jakarta Sans, Inter & Poppins with font-display:swap -->
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
 
   <!-- Critical Stylesheets (Bundled & Minified) -->
@@ -65,6 +66,8 @@
   </noscript>
   <link rel="stylesheet" href="css/preference_maker.css?v=2026.12.10.1" />
   <link rel="stylesheet" href="css/college_info.css?v=2026.12.09.2" />
+  <link rel="stylesheet" href="css/blog.css?v=2026.12.10.8" />
+  <link rel="stylesheet" href="css/blog_detail.css?v=2026.12.10.8" />
   <link rel="stylesheet" href="css/home_redesign.css?v=2026.11.28.1" />
   <link rel="stylesheet" href="css/home_search.css?v=2026.12.09.1" />
   <link rel="stylesheet" href="css/auth_page.css?v=2026.11.28.4" />
@@ -163,8 +166,30 @@
       ? 'https://rlqmdylbzapyepuwncwt.supabase.co/functions/v1'
       : 'https://rlqmdylbzapyepuwncwt.supabase.co/functions/v1';
 
+    window._routeScrollPositions = window._routeScrollPositions || {};
+    window._currentNavRoute = window._currentNavRoute || null;
+
     window.navigate = function (route, isPopState) {
+      route = route || "home";
       console.log("Navigating to:", route);
+      if (!isPopState && window._currentNavRoute && window._currentNavRoute !== route) {
+        window._routeScrollPositions[window._currentNavRoute] = window.scrollY || window.pageYOffset || 0;
+      }
+      // Close mobile drawer or blog WA popup if open during navigation/back
+      if (typeof window.closeMobileDrawer === "function") {
+        var mobDrawer = document.getElementById("mobileDrawer");
+        if (mobDrawer && mobDrawer.classList.contains("active")) {
+          window.closeMobileDrawer(false);
+        }
+      }
+      if (!route.startsWith("blog/")) {
+        var waOverlay = document.getElementById("wa-popup-overlay");
+        if (waOverlay && (waOverlay.classList.contains("show") || waOverlay.style.display === "flex")) {
+          waOverlay.classList.remove("show");
+          waOverlay.style.display = "none";
+          document.body.style.overflow = "";
+        }
+      }
       // Immediate UI update
       document.querySelectorAll(".page-section").forEach(function (s) {
         s.style.display = "none";
@@ -187,18 +212,31 @@
       var target = document.getElementById("section-" + baseRoute);
       if (target) {
         target.style.display = "block";
-        document.body.classList.remove("route-preference-maker", "route-colleges", "route-college-detail");
+        document.body.classList.remove("route-preference-maker", "route-colleges", "route-college-detail", "route-blog", "route-blog-detail");
         if (baseRoute === "preference-maker") {
           document.body.classList.add("route-preference-maker");
         } else if (baseRoute === "colleges") {
           document.body.classList.add("route-colleges");
         } else if (baseRoute === "college-detail") {
           document.body.classList.add("route-college-detail");
+        } else if (baseRoute === "blog") {
+          document.body.classList.add("route-blog");
+        } else if (baseRoute === "blog-detail") {
+          document.body.classList.add("route-blog-detail");
         }
         if (!isPopState) {
-          window.history.pushState(null, null, "/#" + route);
+          var targetUrl = "/#" + route;
+          if (window.location.pathname + window.location.hash !== targetUrl) {
+            window.history.pushState(null, null, targetUrl);
+          }
         }
-        window.scrollTo(0, 0);
+        window._currentNavRoute = route;
+        if (isPopState && typeof window._routeScrollPositions[route] === "number") {
+          var savedY = window._routeScrollPositions[route];
+          requestAnimationFrame(function () { window.scrollTo(0, savedY); });
+        } else {
+          window.scrollTo(0, 0);
+        }
       }
       // Update active state in nav
       document.querySelectorAll(".nav-links a").forEach(function (link) {
@@ -560,14 +598,27 @@
     };
 
     // Routing Hash Alias for #dash -> #dashboard
+    // Routing Hash Alias for #dash -> #dashboard + mobile hashchange fallback
     (function handleRoutingAliases() {
       function checkHash() {
         if (window.location.hash === "#dash") {
           console.log("Redirecting old hash #dash to #dashboard");
           window.location.hash = "#dashboard";
+          return;
+        }
+        var h = window.location.hash.replace(/^#/, "");
+        if (h.indexOf("access_token=") !== -1 || h.indexOf("error=") !== -1) return;
+        var expectedRoute = h || (window.location.pathname.replace(/^\/|\/$/g, "") ? null : "home");
+        if (expectedRoute && window._currentNavRoute && expectedRoute !== window._currentNavRoute && typeof window.onpopstate === "function") {
+          window.onpopstate();
         }
       }
       window.addEventListener("hashchange", checkHash);
+      window.addEventListener("pageshow", function (ev) {
+        if (ev.persisted && typeof window.onpopstate === "function") {
+          window.onpopstate();
+        }
+      });
       checkHash();
     })();
   </script>
@@ -2369,8 +2420,15 @@
           }
 
           @keyframes ebFloatBook {
-            0%, 100% { transform: translateY(0px) rotateY(-12deg) rotateX(3deg); }
-            50% { transform: translateY(-8px) rotateY(-10deg) rotateX(4deg); }
+
+            0%,
+            100% {
+              transform: translateY(0px) rotateY(-12deg) rotateX(3deg);
+            }
+
+            50% {
+              transform: translateY(-8px) rotateY(-10deg) rotateX(4deg);
+            }
           }
 
           #app-root .eb-book-3d {
@@ -2412,13 +2470,11 @@
             bottom: 8px;
             width: 10px;
             border-radius: 0 4px 4px 0;
-            background: repeating-linear-gradient(
-              90deg,
-              #e2e8f0 0px,
-              #e2e8f0 1px,
-              #cbd5e1 1px,
-              #cbd5e1 2px
-            );
+            background: repeating-linear-gradient(90deg,
+                #e2e8f0 0px,
+                #e2e8f0 1px,
+                #cbd5e1 1px,
+                #cbd5e1 2px);
             transform: rotateY(70deg);
             transform-origin: left center;
             box-shadow: inset -2px 0 4px rgba(0, 0, 0, 0.25);
@@ -2753,9 +2809,18 @@
             background: rgba(255, 255, 255, 0.05) !important;
           }
 
-          #app-root .eb-bento-wide { grid-column: span 7; grid-row: span 2; }
-          #app-root .eb-bento-tall { grid-column: span 5; }
-          #app-root .eb-bento-third { grid-column: span 4; }
+          #app-root .eb-bento-wide {
+            grid-column: span 7;
+            grid-row: span 2;
+          }
+
+          #app-root .eb-bento-tall {
+            grid-column: span 5;
+          }
+
+          #app-root .eb-bento-third {
+            grid-column: span 4;
+          }
 
           #app-root .eb-bento-icon {
             width: 40px;
@@ -2915,12 +2980,22 @@
               padding: 28px 22px;
             }
 
-            #app-root .eb-bento-wide { grid-column: span 12; grid-row: auto; }
-            #app-root .eb-bento-tall { grid-column: span 6; }
-            #app-root .eb-bento-third { grid-column: span 6; }
+            #app-root .eb-bento-wide {
+              grid-column: span 12;
+              grid-row: auto;
+            }
+
+            #app-root .eb-bento-tall {
+              grid-column: span 6;
+            }
+
+            #app-root .eb-bento-third {
+              grid-column: span 6;
+            }
           }
 
           @media (max-width: 640px) {
+
             #app-root #ebook-section,
             #app-root #ebook-section * {
               box-sizing: border-box;
@@ -3113,11 +3188,13 @@
               animation: none !important;
               transform: none !important;
             }
+
             #app-root .eb-bento-card {
               opacity: 1 !important;
               transform: none !important;
               transition: none !important;
             }
+
             #app-root .eb-viz-fill {
               transition: none !important;
             }
@@ -3180,11 +3257,13 @@
                   <div class="eb-book-center">
                     <span class="eb-book-course-tag" id="ebCoverCategory">MEDICAL • MBBS</span>
                     <h3 class="eb-book-title" id="ebCoverTitle">MBBS Counselling eBook</h3>
-                    <p class="eb-book-sub" id="ebCoverSub">3-Year Cutoffs, Seat Matrix, Fees &amp; Preference Strategy</p>
+                    <p class="eb-book-sub" id="ebCoverSub">3-Year Cutoffs, Seat Matrix, Fees &amp; Preference Strategy
+                    </p>
                   </div>
 
                   <div class="eb-book-footer">
-                    <div class="eb-book-scope" id="ebCoverScope">All India Quota &amp; State<br>Govt • Deemed • Private</div>
+                    <div class="eb-book-scope" id="ebCoverScope">All India Quota &amp; State<br>Govt • Deemed • Private
+                    </div>
                     <div class="eb-book-icon-badge" id="ebCoverIcon">
                       <i class="fa-solid fa-user-md"></i>
                     </div>
@@ -3197,7 +3276,8 @@
             <!-- Right: Dynamic Course Details -->
             <div class="eb-course-panel">
               <div class="eb-course-tabs" role="tablist" aria-label="Select NEET Course Guide">
-                <button type="button" class="eb-course-tab is-active" role="tab" aria-selected="true" data-eb-course="mbbs">
+                <button type="button" class="eb-course-tab is-active" role="tab" aria-selected="true"
+                  data-eb-course="mbbs">
                   <i class="fa-solid fa-user-md"></i><span>MBBS</span>
                 </button>
                 <button type="button" class="eb-course-tab" role="tab" aria-selected="false" data-eb-course="bds">
@@ -3215,7 +3295,8 @@
                 <div>
                   <h3 class="eb-course-heading" id="ebPanelTitle">Medical (MBBS) Counselling eBook</h3>
                   <p class="eb-course-desc" id="ebPanelDesc">
-                    Comprehensive All India &amp; State Quota MBBS admission eBook covering 3-year cutoffs, fee structures, bond rules, and preference lists.
+                    Comprehensive All India &amp; State Quota MBBS admission eBook covering 3-year cutoffs, fee
+                    structures, bond rules, and preference lists.
                   </p>
                 </div>
                 <div class="eb-price-box">
@@ -3249,7 +3330,8 @@
               <div class="eb-bento-icon"><i class="fa-solid fa-chart-column"></i></div>
               <h3 class="eb-bento-title">Category-Wise &amp; Round-Wise Cutoff Analysis</h3>
               <p class="eb-bento-desc">
-                Benchmark your rank against verified MCC &amp; State Quota closing ranks across UR, OBC, EWS, SC, and ST categories before locking choices.
+                Benchmark your rank against verified MCC &amp; State Quota closing ranks across UR, OBC, EWS, SC, and ST
+                categories before locking choices.
               </p>
 
               <div class="eb-viz-box">
@@ -3267,27 +3349,37 @@
                 <div class="eb-viz-bars" id="ebVizBars">
                   <div class="eb-viz-row">
                     <span class="eb-viz-cat">General (Open)</span>
-                    <div class="eb-viz-track"><div class="eb-viz-fill" style="width: 12%;"></div></div>
+                    <div class="eb-viz-track">
+                      <div class="eb-viz-fill" style="width: 12%;"></div>
+                    </div>
                     <span class="eb-viz-rank">Rank 52</span>
                   </div>
                   <div class="eb-viz-row">
                     <span class="eb-viz-cat">OBC</span>
-                    <div class="eb-viz-track"><div class="eb-viz-fill" style="width: 24%;"></div></div>
+                    <div class="eb-viz-track">
+                      <div class="eb-viz-fill" style="width: 24%;"></div>
+                    </div>
                     <span class="eb-viz-rank">Rank 192</span>
                   </div>
                   <div class="eb-viz-row">
                     <span class="eb-viz-cat">EWS</span>
-                    <div class="eb-viz-track"><div class="eb-viz-fill" style="width: 34%;"></div></div>
+                    <div class="eb-viz-track">
+                      <div class="eb-viz-fill" style="width: 34%;"></div>
+                    </div>
                     <span class="eb-viz-rank">Rank 292</span>
                   </div>
                   <div class="eb-viz-row">
                     <span class="eb-viz-cat">SC</span>
-                    <div class="eb-viz-track"><div class="eb-viz-fill" style="width: 78%;"></div></div>
+                    <div class="eb-viz-track">
+                      <div class="eb-viz-fill" style="width: 78%;"></div>
+                    </div>
                     <span class="eb-viz-rank">Rank 793</span>
                   </div>
                   <div class="eb-viz-row">
                     <span class="eb-viz-cat">ST</span>
-                    <div class="eb-viz-track"><div class="eb-viz-fill" style="width: 96%;"></div></div>
+                    <div class="eb-viz-track">
+                      <div class="eb-viz-fill" style="width: 96%;"></div>
+                    </div>
                     <span class="eb-viz-rank">Rank 987</span>
                   </div>
                 </div>
@@ -3304,7 +3396,8 @@
               <div class="eb-bento-icon"><i class="fa-solid fa-chart-line"></i></div>
               <h3 class="eb-bento-title">3-Year Cutoff Trend Analysis</h3>
               <p class="eb-bento-desc">
-                Compare historical closing rank shifts across three consecutive counselling cycles to identify safe, target, and reach colleges with realistic clarity.
+                Compare historical closing rank shifts across three consecutive counselling cycles to identify safe,
+                target, and reach colleges with realistic clarity.
               </p>
             </div>
 
@@ -3313,7 +3406,8 @@
               <div class="eb-bento-icon"><i class="fa-solid fa-building-columns"></i></div>
               <h3 class="eb-bento-title">Complete College Directory</h3>
               <p class="eb-bento-desc">
-                Structured state-wise and All India directory covering Government, Deemed, and Private institutions with quota eligibility and counselling authority details.
+                Structured state-wise and All India directory covering Government, Deemed, and Private institutions with
+                quota eligibility and counselling authority details.
               </p>
             </div>
 
@@ -3322,7 +3416,8 @@
               <div class="eb-bento-icon"><i class="fa-solid fa-indian-rupee-sign"></i></div>
               <h3 class="eb-bento-title">Detailed Fee Structure</h3>
               <p class="eb-bento-desc">
-                Transparent breakdown of tuition fees, hostel charges, and service bond commitments across government and private colleges.
+                Transparent breakdown of tuition fees, hostel charges, and service bond commitments across government
+                and private colleges.
               </p>
             </div>
 
@@ -3331,7 +3426,8 @@
               <div class="eb-bento-icon"><i class="fa-solid fa-table-cells"></i></div>
               <h3 class="eb-bento-title">Seat Matrix &amp; Reservations</h3>
               <p class="eb-bento-desc">
-                Clear quota distribution across AIQ, State Quota, EWS, OBC, SC, ST, and PwD seats to plan accurate preference lists.
+                Clear quota distribution across AIQ, State Quota, EWS, OBC, SC, ST, and PwD seats to plan accurate
+                preference lists.
               </p>
             </div>
 
@@ -3340,7 +3436,8 @@
               <div class="eb-bento-icon"><i class="fa-solid fa-list-check"></i></div>
               <h3 class="eb-bento-title">Course &amp; Round-Wise Insights</h3>
               <p class="eb-bento-desc">
-                Course-specific counselling rules, Round 1 to Stray Vacancy progression, and ready-to-use preference-order frameworks.
+                Course-specific counselling rules, Round 1 to Stray Vacancy progression, and ready-to-use
+                preference-order frameworks.
               </p>
             </div>
           </div>
@@ -11463,7 +11560,7 @@
   <script defer src="js/supabase.js?v=2026.04.24.1"></script>
   <script defer src="js/supabase-config.js?v=2026.05.11.1"></script>
   <script defer src="js/supabaseClient.js?v=2026.05.15.patch3"></script>
-  <script defer src="js/app_v2.js?v=2026.11.28.7"></script>
+  <script defer src="js/app_v2.js?v=2026.12.10.8"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script defer
     src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.6.0/jspdf.plugin.autotable.min.js"></script>
@@ -12604,15 +12701,15 @@
         var meta = EBOOK_META[item.ebook_id];
         if (!meta) return;
         cardsHTML += '<div style="background:#ffffff; border-radius:14px; padding:12px; box-shadow:0 4px 12px rgba(0,0,0,0.06); display:flex; flex-direction:column; align-items:center; text-align:center; position:relative;">' +
-          '<button onclick="removeFromWishlist(this, \'' + item.ebook_id + '\')" style="position:absolute; top:12px; right:12px; background:transparent; border:none; width:auto; height:auto; color:#ef4444; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;"><i class="fas fa-heart"></i></button>' +
-          '<div style="width:50px; height:50px; border-radius:10px; background:#f1f5f9; display:flex; align-items:center; justify-content:center; font-size:26px; margin-bottom:12px; color:' + meta.color + ';"><i class="fas ' + meta.icon + '"></i></div>' +
-          '<h3 style="font-size:15px; font-weight:600; color:#0f172a; margin:0 0 4px;">' + meta.title + '</h3>' +
-          '<p style="font-size:12px; color:#64748b; margin:0 0 8px;">' + meta.courses + '</p>' +
-          '<div style="font-size:11px; font-weight:500; color:#16a34a; margin:0 0 14px; display:flex; align-items:center; gap:4px;"><i class="fas fa-tag"></i> &#8377;' + meta.price + '</div>' +
-          '<button onclick="openEbookPurchaseModal(\'' + meta.course + '\', \'' + meta.quota + '\', ' + meta.price + ', \'' + meta.title + ' eBooks\')" style="width:100%; padding:8px; border-radius:8px; font-weight:600; font-size:13px; border:none; color:#ffffff; background:#2563eb; cursor:pointer;">Buy Now</button>' +
-          '</div>';
-      });
-      grid.innerHTML = cardsHTML;
+      '<button onclick="removeFromWishlist(this, \'' + item.ebook_id + '\')" style="position:absolute; top:12px; right:12px; background:transparent; border:none; width:auto; height:auto; color:#ef4444; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;"><i class="fas fa-heart"></i></button>' +
+        '<div style="width:50px; height:50px; border-radius:10px; background:#f1f5f9; display:flex; align-items:center; justify-content:center; font-size:26px; margin-bottom:12px; color:' + meta.color + ';"><i class="fas ' + meta.icon + '"></i></div>' +
+        '<h3 style="font-size:15px; font-weight:600; color:#0f172a; margin:0 0 4px;">' + meta.title + '</h3>' +
+        '<p style="font-size:12px; color:#64748b; margin:0 0 8px;">' + meta.courses + '</p>' +
+        '<div style="font-size:11px; font-weight:500; color:#16a34a; margin:0 0 14px; display:flex; align-items:center; gap:4px;"><i class="fas fa-tag"></i> &#8377;' + meta.price + '</div>' +
+        '<button onclick="openEbookPurchaseModal(\'' + meta.course + '\', \'' + meta.quota + '\', ' + meta.price + ', \'' + meta.title + ' eBooks\')" style="width:100%; padding:8px; border-radius:8px; font-weight:600; font-size:13px; border:none; color:#ffffff; background:#2563eb; cursor:pointer;">Buy Now</button>' +
+        '</div>';
+    });
+    grid.innerHTML = cardsHTML;
     };
 
     window.removeFromWishlist = async function (btn, ebookId) {
@@ -13329,2011 +13426,331 @@
 
   <!-- Blog Section -->
   <div id="section-blog" class="page-section" style="display: none;">
-    <style>
-      /* 1. SECTION CONTAINER */
-      .blog-section {
-        padding: 80px 20px;
-        max-width: 1200px;
-        margin: auto;
-        position: relative;
-        z-index: 1;
-      }
+    <header class="blog-hero-band">
+      <div class="blog-hero-inner">
+        <div>
+          <div class="blog-hero-kicker">
+            <i class="fa-solid fa-book-medical" aria-hidden="true"></i>
+            <span>DC NEET Counselling Knowledge Hub</span>
+          </div>
+          <h1 class="blog-hero-title">Insights &amp; <span class="blog-hero-accent">Counselling Guides</span></h1>
+          <p class="blog-hero-sub">Official NEET counselling schedules, state quota domicile rules, cutoff analysis, and
+            choice-filling strategies.</p>
+        </div>
+        <div class="blog-hero-stat">
+          <i class="fa-regular fa-newspaper" aria-hidden="true"></i>
+          <span id="blogTotalCount">Guides &amp; Updates</span>
+        </div>
+      </div>
+    </header>
 
-      /* 2. BACKGROUND (Depth System) scoped to #section-blog */
-      #section-blog {
-        background: linear-gradient(135deg, #1e0a3c, #3b0f70, #5b21b6);
-        min-height: 100vh;
-        position: relative;
-        overflow: hidden;
-      }
+    <div class="blog-shell">
+      <div id="blogFeaturedCard" style="display: none;"></div>
 
-      #section-blog::before {
-        content: "";
-        position: fixed;
-        width: 600px;
-        height: 600px;
-        top: -100px;
-        left: -100px;
-        background: radial-gradient(circle, rgba(168, 85, 247, 0.35), transparent);
-        filter: blur(120px);
-        z-index: 0;
-        pointer-events: none;
-      }
-
-      #section-blog::after {
-        content: "";
-        position: fixed;
-        width: 500px;
-        height: 500px;
-        bottom: -100px;
-        right: -100px;
-        background: radial-gradient(circle, rgba(250, 204, 21, 0.25), transparent);
-        filter: blur(100px);
-        z-index: 0;
-        pointer-events: none;
-      }
-
-      @media (max-width: 768px) {
-
-        #section-blog::before,
-        #section-blog::after {
-          display: none;
-        }
-      }
-
-      /* 3. FEATURED BLOG CARD */
-      .featured-card {
-        display: flex;
-        gap: 24px;
-        padding: 24px;
-        border-radius: 20px;
-        background: rgba(255, 255, 255, 0.08);
-        backdrop-filter: blur(14px);
-        border: 1px solid rgba(250, 204, 21, 0.6);
-        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.4);
-        margin-bottom: 40px;
-        text-decoration: none;
-        color: white;
-        transition: all 0.3s ease;
-      }
-
-      .featured-card img {
-        width: 300px;
-        height: auto;
-        object-fit: cover;
-        border-radius: 16px;
-      }
-
-      .featured-card-body {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-      }
-
-      /* 4. SEARCH + FILTER */
-      .blog-filter-bar {
-        display: flex;
-        gap: 12px;
-        margin-bottom: 30px;
-        flex-wrap: wrap;
-      }
-
-      .search-input {
-        flex: 1;
-        min-width: 200px;
-        padding: 12px 16px;
-        border-radius: 12px;
-        border: 1px solid rgba(250, 204, 21, 0.6);
-        background: rgba(255, 255, 255, 0.08);
-        color: white;
-        outline: none;
-      }
-
-      .filter-btn {
-        padding: 10px 16px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.08);
-        border: 1px solid rgba(250, 204, 21, 0.6);
-        cursor: pointer;
-        color: white;
-        transition: all 0.2s;
-      }
-
-      .filter-btn.active {
-        background: linear-gradient(90deg, #facc15, #fbbf24);
-        color: black;
-        border: none;
-      }
-
-      /* 5. BLOG GRID */
-      .blog-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 24px;
-      }
-
-      /* 6. BLOG CARD */
-      .blog-card {
-        border-radius: 18px;
-        overflow: hidden;
-        background: rgba(255, 255, 255, 0.06);
-        backdrop-filter: blur(10px);
-        border: 1px solid rgba(250, 204, 21, 0.6);
-        transition: 0.3s ease;
-        text-decoration: none;
-        color: white;
-        display: flex;
-        flex-direction: column;
-      }
-
-      .blog-card img {
-        width: 100%;
-        height: 180px;
-        object-fit: cover;
-      }
-
-      .blog-content {
-        padding: 16px;
-        display: flex;
-        flex-direction: column;
-        flex: 1;
-      }
-
-      .blog-title {
-        font-size: 16px;
-        font-weight: 600;
-        margin-bottom: 8px;
-        color: white;
-      }
-
-      .blog-desc {
-        font-size: 14px;
-        color: rgba(255, 255, 255, 0.7);
-        flex: 1;
-        margin-bottom: 12px;
-      }
-
-      /* 7. PREMIUM TAGS */
-      .tag {
-        display: inline-block;
-        padding: 4px 10px;
-        border-radius: 999px;
-        font-size: 12px;
-        background: rgba(250, 204, 21, 0.2);
-        color: #facc15;
-        margin-bottom: 10px;
-        align-self: flex-start;
-      }
-
-      /* 8. TYPOGRAPHY SYSTEM */
-      #section-blog h1 {
-        font-size: 36px;
-        font-weight: 700;
-        color: white;
-        text-align: center;
-        margin-bottom: 8px;
-      }
-
-      #section-blog .subtitle {
-        color: rgba(255, 255, 255, 0.6);
-        text-align: center;
-        margin-bottom: 40px;
-      }
-
-      #section-blog .highlight {
-        background: linear-gradient(90deg, #facc15, #fff);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-      }
-
-      .blog-empty {
-        text-align: center;
-        padding: 60px 20px;
-        color: #94a3b8 !important;
-        grid-column: 1 / -1;
-      }
-
-      .blog-load-more {
-        display: block;
-        width: fit-content;
-        margin: 40px auto;
-        padding: 12px 24px;
-        border-radius: 999px;
-        background: rgba(255, 255, 255, 0.1);
-        border: 1px solid rgba(250, 204, 21, 0.6);
-        color: white;
-        cursor: pointer;
-        transition: 0.3s;
-      }
-
-      .blog-load-more:hover {
-        background: rgba(250, 204, 21, 0.8);
-        color: black;
-      }
-
-      /* 9. MICRO INTERACTIONS */
-      .blog-card,
-      .featured-card {
-        transition: all 0.3s ease;
-      }
-
-      .blog-card:hover {
-        transform: translateY(-6px) scale(1.01);
-        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.4);
-      }
-
-      .featured-card:hover {
-        transform: translateY(-4px);
-      }
-
-      /* 10. RESPONSIVE */
-      @media (max-width: 900px) {
-        .blog-grid {
-          grid-template-columns: 1fr 1fr;
-        }
-
-        .featured-card {
-          flex-direction: column;
-        }
-
-        .featured-card img {
-          width: 100%;
-          height: auto;
-        }
-      }
-
-      @media (max-width: 600px) {
-        .blog-grid {
-          grid-template-columns: 1fr;
-        }
-      }
-    </style>
-
-    <div class="blog-section">
-      <h1>Insights & <span class="highlight">Guides</span></h1>
-      <p class="subtitle">Latest updates, NEET counselling guides, cutoff analysis, and expert tips.</p>
-
-      <div id="blogFeaturedCard" style="display:none;"></div>
-
-      <div class="blog-filter-bar">
-        <input type="text" id="blogSearchInput2" class="search-input" placeholder="&#128269; Search articles...">
-        <button class="filter-btn active" data-cat="All">All</button>
-        <button class="filter-btn" data-cat="Counselling Guide">Counselling Guide</button>
-        <button class="filter-btn" data-cat="College List">College List</button>
-        <button class="filter-btn" data-cat="Cutoff Analysis">Cutoff Analysis</button>
-        <button class="filter-btn" data-cat="Tips & Strategy">Tips & Strategy</button>
-        <button class="filter-btn" data-cat="NEET Updates">NEET Updates</button>
+      <div class="blog-toolbar">
+        <div class="blog-search-box">
+          <i class="fa-solid fa-magnifying-glass blog-search-icon" aria-hidden="true"></i>
+          <input type="search" id="blogSearchInput2" class="blog-search-input"
+            placeholder="Search guides, cutoffs, colleges, or documents..." aria-label="Search blog articles" />
+          <button type="button" id="blogSearchClear" class="blog-search-clear"
+            aria-label="Clear search">&times;</button>
+        </div>
+        <div class="blog-filter-pills" role="group" aria-label="Filter articles by topic">
+          <button type="button" class="filter-btn active" data-cat="All">All</button>
+          <button type="button" class="filter-btn" data-cat="Counselling Guide">Counselling Guide</button>
+          <button type="button" class="filter-btn" data-cat="Cutoffs &amp; Colleges">Cutoffs &amp; Colleges</button>
+          <button type="button" class="filter-btn" data-cat="Tips &amp; Strategy">Tips &amp; Strategy</button>
+          <button type="button" class="filter-btn" data-cat="NEET Updates">NEET Updates</button>
+        </div>
       </div>
 
-      <div id="blogGrid2" class="blog-grid">
+      <div id="blogGrid2" class="blog-grid"></div>
+
+      <div id="blogEmptyState2" class="blog-empty" style="display: none;">
+        <i class="fa-solid fa-folder-open" style="font-size:40px;margin-bottom:14px;color:#6E6884;"
+          aria-hidden="true"></i>
+        <h3>No matching articles found</h3>
+        <p>Try a different keyword or switch back to all counselling topics.</p>
+        <button type="button" id="blogResetFiltersBtn" class="blog-load-more" style="margin-top:0;">Show All
+          Articles</button>
       </div>
 
-      <div id="blogEmptyState2" class="blog-empty" style="display:none;">
-        <i class="fa-solid fa-folder-open" style="font-size:48px;margin-bottom:16px;color:#cbd5e1;"></i>
-        <h3 style="font-size: 18px; color: #f8fafc;">No articles found</h3>
-        <p style="color: #94a3b8 !important;">Try adjusting your search or filter criteria.</p>
-      </div>
-
-      <button id="blogLoadMore" class="blog-load-more" style="display:none;">Load More Articles</button>
+      <button type="button" id="blogLoadMore" class="blog-load-more" style="display: none;">Load More Articles</button>
     </div>
-
-    <script>
-      document.addEventListener('DOMContentLoaded', function () {
-        let allBlogData = [];
-        const POSTS_PER_PAGE = 9;
-        try {
-          const cached = sessionStorage.getItem('dc_blogs_cache');
-          if (cached) {
-            allBlogData = JSON.parse(cached);
-            renderFeatured();
-            renderBlogs();
-          }
-        } catch (e) { }
-
-        let searchTerm = '';
-        let activeCategory = 'All';
-        let visibleCount = POSTS_PER_PAGE;
-
-        async function waitForBlogSupabase(timeoutMs) {
-          if (window.supabaseClient) return true;
-          var limit = timeoutMs || 6000;
-          return new Promise(function (resolve) {
-            var elapsed = 0;
-            var timer = setInterval(function () {
-              if (window.supabaseClient) {
-                clearInterval(timer);
-                resolve(true);
-                return;
-              }
-              elapsed += 50;
-              if (elapsed >= limit) {
-                clearInterval(timer);
-                resolve(Boolean(window.supabaseClient));
-              }
-            }, 50);
-          });
-        }
-
-        async function fetchBlogs() {
-          try {
-            var ready = await waitForBlogSupabase(6000);
-            if (!ready || !window.supabaseClient) {
-              console.error('Supabase client not initialized');
-              return;
-            }
-            const { data, error } = await window.supabaseClient
-              .from('blog_posts')
-              .select('id, title, slug, image_url, category, created_at, short_description, primary_keyword, secondary_keywords, tags')
-              .eq('is_published', true)
-              .order('created_at', { ascending: false });
-
-            if (error) throw error;
-            allBlogData = data || [];
-            try { sessionStorage.setItem('dc_blogs_cache', JSON.stringify(allBlogData)); } catch (e) { }
-
-            try { renderFeatured(); } catch (e) { console.error('[renderFeatured] error:', e); }
-            renderBlogs();
-          } catch (err) {
-            console.error('Blog fetch error:', err);
-            const grid = document.getElementById('blogGrid2');
-            if (grid && (!allBlogData || allBlogData.length === 0)) {
-              grid.innerHTML = '<p style="color:red;grid-column:1/-1;text-align:center;">Failed to load articles: ' + (err.message || err.toString()) + '</p>';
-            }
-          }
-        }
-
-        function renderFeatured() {
-          const container = document.getElementById('blogFeaturedCard');
-          if (!container) return;
-          if (!allBlogData || allBlogData.length === 0) { container.style.display = 'none'; return; }
-          try {
-            const feat = allBlogData[0];
-            let dateStr = 'Unknown';
-            try { const d = new Date(feat.created_at); if (!isNaN(d.getTime())) dateStr = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' }); } catch (e) { }
-            const safeTitle = feat.title || 'Untitled';
-
-            const optimizedFeatImg = feat.image_url && feat.image_url.includes('/storage/v1/object/public/')
-              ? feat.image_url.replace('/storage/v1/object/public/', '/storage/v1/render/image/public/') + '?format=webp&quality=80&width=1000'
-              : feat.image_url;
-
-            const imgHtml = feat.image_url
-              ? '<img src="' + optimizedFeatImg + '" alt="Featured" onerror="if(this.src!==\'' + feat.image_url + '\'){this.src=\'' + feat.image_url + '\';}">'
-              : '<div style="width:300px;background:#333;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;"><i class="fa-solid fa-image"></i></div>';
-
-            container.innerHTML = '<a href="javascript:void(0)" class="featured-card" onclick="window.navigate(\'blog/' + (feat.slug || '') + '\')">' +
-              imgHtml +
-              '<div class="featured-card-body">' +
-              '<div class="tag">⭐ Featured</div>' +
-              '<div class="blog-title" style="font-size:24px;margin-bottom:12px;">' + safeTitle + '</div>' +
-              '<div class="blog-desc" style="font-size:15px;line-height:1.6;color:rgba(255,255,255,0.7);">' + (feat.short_description || '') + '</div>' +
-              '<div style="font-size:13px;color:rgba(255,255,255,0.5);"><i class="fa-regular fa-calendar"></i> &nbsp;' + dateStr + ' &nbsp;&bull;&nbsp; ' + (feat.category || 'General') + '</div>' +
-              '</div></a>';
-            container.style.display = 'block';
-          } catch (e) { console.error('[renderFeatured] error:', e); container.style.display = 'none'; }
-        }
-
-        let fuseInstance = null;
-        function getFilteredBlogs() {
-          let baseList = allBlogData;
-          if (activeCategory !== 'All') {
-            baseList = allBlogData.filter(item => item.category === activeCategory);
-          }
-          if (!searchTerm) return baseList;
-
-          if (window.Fuse) {
-            fuseInstance = new window.Fuse(baseList, {
-              keys: [
-                { name: 'title', weight: 3 },
-                { name: 'primary_keyword', weight: 3 },
-                { name: 'tags', weight: 2 },
-                { name: 'secondary_keywords', weight: 2 },
-                { name: 'short_description', weight: 1 }
-              ],
-              threshold: 0.4,
-              ignoreLocation: true,
-              useExtendedSearch: true
-            });
-            return fuseInstance.search(searchTerm).map(r => r.item);
-          }
-
-          const st = searchTerm.toLowerCase().trim();
-          return baseList.filter(function (item) {
-            const combined = [
-              item.title, item.short_description, item.primary_keyword,
-              ...(item.secondary_keywords || []), ...(item.tags || [])
-            ].join(' ').toLowerCase();
-            return combined.includes(st);
-          });
-        }
-
-        function renderBlogs() {
-          const grid = document.getElementById('blogGrid2');
-          const emptyState = document.getElementById('blogEmptyState2');
-          const loadMore = document.getElementById('blogLoadMore');
-
-          if (!grid) return;
-          grid.innerHTML = '';
-
-          try {
-            const filtered = getFilteredBlogs();
-
-            if (filtered.length === 0) {
-              if (emptyState) emptyState.style.display = 'block';
-              if (loadMore) loadMore.style.display = 'none';
-              return;
-            }
-            if (emptyState) emptyState.style.display = 'none';
-
-            const toShow = filtered.slice(0, visibleCount);
-            toShow.forEach(function (item, idx) {
-              try {
-                let dateStr = 'Unknown';
-                try { const d = new Date(item.created_at); if (!isNaN(d.getTime())) dateStr = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }); } catch (e) { }
-                const safeTitle = item.title || 'Untitled';
-
-                const optimizedBlogImg = item.image_url && item.image_url.includes('/storage/v1/object/public/')
-                  ? item.image_url.replace('/storage/v1/object/public/', '/storage/v1/render/image/public/') + '?format=webp&quality=80&width=600'
-                  : item.image_url;
-
-                const imgHtml = item.image_url
-                  ? '<img src="' + optimizedBlogImg + '" alt="Blog" loading="lazy" onerror="if(this.src!==\'' + item.image_url + '\'){this.src=\'' + item.image_url + '\';}">'
-                  : '<div style="width:100%;height:180px;background:#333;display:flex;align-items:center;justify-content:center;color:#fff;font-size:24px;"><i class="fa-solid fa-image"></i></div>';
-
-                const card = document.createElement('a');
-                card.href = 'javascript:void(0)';
-                card.className = 'blog-card';
-                card.onclick = function () { window.navigate('blog/' + (item.slug || '')); };
-                card.innerHTML =
-                  imgHtml +
-                  '<div class="blog-content">' +
-                  '<div class="tag">' + (item.category || 'Updates') + '</div>' +
-                  '<div class="blog-title">' + safeTitle + '</div>' +
-                  '<div class="blog-desc">' + (item.short_description || '') + '</div>' +
-                  '<div style="font-size: 12px; color: rgba(255,255,255,0.5); margin-top: auto;"><i class="fa-regular fa-calendar"></i> &nbsp;' + dateStr + '</div>' +
-                  '</div>';
-                grid.appendChild(card);
-              } catch (e) { console.error('[renderBlogs] error at index', idx, e); }
-            });
-
-            if (loadMore) loadMore.style.display = filtered.length > visibleCount ? 'block' : 'none';
-          } catch (e) {
-            console.error('Blog render error:', e);
-            if (grid) grid.innerHTML = '<p style="color:red;grid-column:1/-1;text-align:center;">Failed to display articles: ' + e.message + '</p>';
-          }
-        }
-
-        document.querySelectorAll('.filter-btn').forEach(function (btn) {
-          btn.addEventListener('click', function () {
-            document.querySelectorAll('.filter-btn').forEach(function (b) { b.classList.remove('active'); });
-            this.classList.add('active');
-            activeCategory = this.getAttribute('data-cat');
-            visibleCount = POSTS_PER_PAGE;
-            renderBlogs();
-          });
-        });
-
-        const input = document.getElementById('blogSearchInput2');
-        if (input) {
-          input.addEventListener('input', function (e) {
-            searchTerm = e.target.value.toLowerCase();
-            visibleCount = POSTS_PER_PAGE;
-            renderBlogs();
-          });
-        }
-
-        const loadMore = document.getElementById('blogLoadMore');
-        if (loadMore) {
-          loadMore.addEventListener('click', function () {
-            visibleCount += POSTS_PER_PAGE;
-            renderBlogs();
-          });
-        }
-
-        fetchBlogs();
-
-        const oldNav = window.navigate;
-        window.navigate = function (route) {
-          if (route === 'blog' && allBlogData.length === 0) fetchBlogs();
-          if (oldNav) oldNav(route);
-        };
-      });
-    </script>
   </div>
 
   <!-- Blog Detail Section -->
   <div id="section-blog-detail" class="page-section" style="display: none;">
-    <style>
-      /* Layout & Base */
-      .bd-wrapper {
-        max-width: 1140px;
-        margin: 0 auto;
-        padding: 90px 20px 60px;
-        display: flex;
-        gap: 40px;
-        align-items: flex-start;
-      }
-
-      .bd-main {
-        flex: 1;
-        min-width: 0;
-        max-width: 780px;
-      }
-
-      .bd-sidebar {
-        width: 320px;
-        flex-shrink: 0;
-      }
-
-      /* Sidebar Latest Articles */
-      .bd-sidebar-title {
-        font-size: 18px;
-        font-weight: 700;
-        color: #ffffff;
-        margin-bottom: 20px;
-        display: flex;
-        align-items: center;
-        gap: 8px;
-      }
-
-      .bd-sidebar-title::before {
-        content: '';
-        display: block;
-        width: 4px;
-        height: 18px;
-        background-color: #facc15;
-        border-radius: 4px;
-      }
-
-      .bd-latest-item {
-        display: flex;
-        gap: 12px;
-        margin-bottom: 14px;
-        text-decoration: none;
-        color: inherit;
-        transition: transform 0.2s;
-        cursor: pointer;
-      }
-
-      .bd-latest-item:hover {
-        transform: translateY(-2px);
-      }
-
-      .bd-latest-img {
-        width: 70px;
-        height: 70px;
-        border-radius: 12px;
-        object-fit: cover;
-        flex-shrink: 0;
-      }
-
-      .bd-latest-img-ph {
-        width: 70px;
-        height: 70px;
-        border-radius: 12px;
-        background: rgba(255, 255, 255, 0.1);
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        color: #94a3b8 !important;
-        flex-shrink: 0;
-      }
-
-      .bd-latest-info {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        min-width: 0;
-      }
-
-      .bd-latest-title {
-        font-size: 15px;
-        font-weight: 600;
-        color: #ffffff;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-        line-height: 1.4;
-        margin-bottom: 4px;
-      }
-
-      .bd-latest-date {
-        font-size: 12px;
-        color: rgba(255, 255, 255, 0.6);
-      }
-
-      /* Sidebar CTAs (Premium Glass) */
-      .bd-counselling-cta,
-      .bd-ebooks-cta {
-        padding: 18px;
-        border-radius: 16px;
-        background: rgba(255, 255, 255, 0.08);
-        backdrop-filter: blur(12px);
-        border: 1px solid rgba(250, 204, 21, 0.6);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-        margin-top: 20px;
-      }
-
-      .bd-counselling-title,
-      .bd-ebooks-title {
-        font-size: 16px;
-        font-weight: 700;
-        color: #ffffff;
-        margin-bottom: 4px;
-      }
-
-      .bd-counselling-sub,
-      .bd-ebooks-sub {
-        font-size: 13px;
-        color: rgba(255, 255, 255, 0.7);
-        margin-bottom: 16px;
-        line-height: 1.4;
-      }
-
-      .bd-counselling-features {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        margin-bottom: 16px;
-      }
-
-      .bd-counselling-feature {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-      }
-
-      .bd-counselling-icon {
-        width: 28px;
-        height: 28px;
-        background: #facc15;
-        color: #000;
-        border-radius: 8px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 12px;
-        flex-shrink: 0;
-      }
-
-      .bd-counselling-text {
-        font-size: 13px;
-        color: #ffffff;
-      }
-
-      .bd-counselling-btn,
-      .bd-ebooks-btn {
-        display: block;
-        width: 100%;
-        background: #facc15;
-        color: #000;
-        padding: 12px;
-        border-radius: 10px;
-        font-weight: 600;
-        text-align: center;
-        box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
-        text-decoration: none;
-        transition: all 0.2s;
-      }
-
-      .bd-counselling-btn:hover {
-        filter: brightness(0.95);
-        background: #fbbf24;
-      }
-
-      .bd-counselling-btn:active,
-      .bd-ebooks-btn:active {
-        transform: scale(0.96);
-      }
-
-      .bd-ebooks-cta {
-        margin-top: 16px;
-        border-color: rgba(250, 204, 21, 0.6);
-      }
-
-      .bd-ebooks-badge {
-        font-size: 11px;
-        font-weight: 700;
-        background: #facc15;
-        color: #000;
-        padding: 4px 10px;
-        border-radius: 20px;
-        display: inline-block;
-        margin-bottom: 8px;
-      }
-
-      .bd-ebooks-features {
-        list-style: none;
-        padding: 0;
-        margin: 0 0 16px 0;
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-      }
-
-      .bd-ebooks-feature {
-        position: relative;
-        padding-left: 16px;
-        font-size: 13px;
-        color: #ffffff;
-        line-height: 1.3;
-      }
-
-      .bd-ebooks-feature::before {
-        content: '\2022';
-        color: #facc15;
-        position: absolute;
-        left: 0;
-        top: 0;
-        font-size: 16px;
-        line-height: 1;
-      }
-
-      .bd-ebooks-btn {
-        background: rgba(0, 0, 0, 0.5);
-        color: #facc15;
-        border: 1px solid #facc15;
-        box-shadow: none;
-      }
-
-      .bd-ebooks-btn:hover {
-        background: rgba(0, 0, 0, 0.8);
-      }
-
-      /* Blog Content Header & Text */
-      .bd-back {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        color: #ffffff;
-        font-size: 14px;
-        text-decoration: none;
-        font-weight: 500;
-        margin-bottom: 32px;
-        padding: 8px 18px;
-        background: rgba(255, 255, 255, 0.1);
-        border-radius: 30px;
-        transition: all 0.2s;
-      }
-
-      .bd-back:hover {
-        background: rgba(250, 204, 21, 0.8);
-        color: #000;
-      }
-
-      .bd-meta-row {
-        display: flex;
-        gap: 12px;
-        align-items: center;
-        margin-bottom: 20px;
-        flex-wrap: wrap;
-      }
-
-      .bd-cat-badge {
-        font-size: 12px;
-        font-weight: 700;
-        color: #000;
-        background: #facc15;
-        padding: 6px 16px;
-        border-radius: 20px;
-        text-transform: uppercase;
-        letter-spacing: 0.3px;
-      }
-
-      .bd-date-text {
-        font-size: 14px;
-        color: rgba(255, 255, 255, 0.7);
-        font-weight: 500;
-      }
-
-      .bd-title {
-        font-size: 38px;
-        font-weight: 800;
-        color: #ffffff;
-        margin-bottom: 28px;
-        line-height: 1.2;
-      }
-
-      .bd-cover {
-        width: 100%;
-        height: auto;
-        min-height: 200px;
-        display: block;
-        border-radius: 18px;
-        margin-bottom: 40px;
-        background: rgba(255, 255, 255, 0.05);
-        position: relative;
-        z-index: 1;
-      }
-
-      /* Core Content Typography */
-      .bd-content {
-        font-size: 17px;
-        line-height: 1.9;
-        color: #ffffff;
-      }
-
-      .bd-content h1,
-      .bd-content h2,
-      .bd-content h3,
-      .bd-content h4,
-      .bd-content h5 {
-        color: #ffffff !important;
-        margin-top: 2em;
-        margin-bottom: 0.8em;
-        font-weight: 700;
-        scroll-margin-top: 120px;
-      }
-
-      .bd-content h2 {
-        font-size: 24px;
-      }
-
-      .bd-content h3 {
-        font-size: 20px;
-      }
-
-      .bd-content p,
-      .bd-content li,
-      .bd-content span,
-      .bd-content div {
-        color: #ffffff !important;
-        margin-bottom: 1.5em;
-      }
-
-      .bd-content p>span {
-        color: #ffffff !important;
-        background-color: transparent !important;
-      }
-
-      .bd-content a {
-        color: #facc15 !important;
-        text-decoration: underline;
-      }
-
-      .bd-content ul,
-      .bd-content ol {
-        padding-left: 1.5em;
-        margin-bottom: 1.5em;
-        color: #ffffff;
-      }
-
-      .bd-content li {
-        margin-bottom: 0.5em;
-        color: #ffffff;
-      }
-
-      .bd-content blockquote {
-        border-left: 4px solid #facc15;
-        padding: 16px 20px;
-        color: #ffffff !important;
-        font-style: italic;
-        margin: 1.5em 0;
-        background: rgba(255, 255, 255, 0.05);
-        border-radius: 0 12px 12px 0;
-      }
-
-      .bd-content blockquote p {
-        color: #ffffff !important;
-        margin-bottom: 0;
-      }
-
-      .bd-content img {
-        display: block;
-        max-width: 100%;
-        height: auto;
-        border-radius: 12px;
-        margin: 2em auto;
-      }
-
-      .bd-content table {
-        width: 100%;
-        color: #ffffff !important;
-        margin-bottom: 1.5em;
-        border-collapse: collapse;
-        font-size: 14px;
-      }
-
-      .bd-content th,
-      .bd-content td {
-        padding: 8px 10px;
-        border: 1px solid rgba(255, 255, 255, 0.2);
-        text-align: left;
-        line-height: 1.4;
-      }
-
-      .bd-content th {
-        background: rgba(255, 255, 255, 0.15);
-        color: #fff !important;
-        font-weight: 700;
-      }
-
-      @media (max-width: 600px) {
-        .bd-content table {
-          font-size: 12px;
-        }
-
-        .bd-content th,
-        .bd-content td {
-          padding: 6px 8px;
-        }
-      }
-
-      /* Responsive Table Wrapper */
-      .table-responsive-wrapper {
-        width: 100%;
-        overflow-x: auto;
-        margin-bottom: 1.5rem;
-        border-radius: 8px;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        -webkit-overflow-scrolling: touch;
-      }
-
-      /* Custom Scrollbar for tables */
-      .table-responsive-wrapper::-webkit-scrollbar {
-        height: 6px;
-      }
-
-      .table-responsive-wrapper::-webkit-scrollbar-track {
-        background: rgba(255, 255, 255, 0.05);
-      }
-
-      .table-responsive-wrapper::-webkit-scrollbar-thumb {
-        background: rgba(250, 204, 21, 0.3);
-        border-radius: 10px;
-      }
-
-      .table-responsive-wrapper::-webkit-scrollbar-thumb:hover {
-        background: rgba(250, 204, 21, 0.5);
-      }
-
-      /* YouTube Section */
-      .video-wrapper {
-        position: relative;
-        padding-bottom: 56.25%;
-        height: 0;
-        overflow: hidden;
-        border-radius: 12px;
-        background: #000;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-        margin-bottom: 1.5em;
-      }
-
-      .video-wrapper iframe {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-        height: 100%;
-        border: none;
-      }
-
-      .youtube-section h3 {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 15px !important;
-        color: #ffffff !important;
-      }
-
-      /* Share bar */
-      .bd-share-bar {
-        display: flex;
-        align-items: center;
-        gap: 12px;
-        padding: 20px 0;
-        margin-top: 32px;
-        border-top: 1px solid rgba(255, 255, 255, 0.1);
-        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-        margin-bottom: 48px;
-      }
-
-      .bd-share-label {
-        font-size: 14px;
-        font-weight: 600;
-        color: #ffffff;
-      }
-
-      .bd-share-btn {
-        width: 40px;
-        height: 40px;
-        border-radius: 50%;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 16px;
-        color: #fff;
-        cursor: pointer;
-        border: none;
-        transition: transform 0.2s, box-shadow 0.2s;
-      }
-
-      .bd-share-btn:hover {
-        transform: scale(1.1);
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-      }
-
-      .bd-share-whatsapp {
-        background: #25d366;
-      }
-
-      .bd-share-twitter {
-        background: #000000;
-        border: 1px solid rgba(255, 255, 255, 0.2);
-      }
-
-      .bd-share-facebook {
-        background: #1877f2;
-      }
-
-      .bd-share-linkedin {
-        background: #0077b5;
-      }
-
-      .bd-share-reddit {
-        background: #ff4500;
-      }
-
-      .bd-share-copy {
-        background: #64748b;
-      }
-
-      /* Related Posts */
-      .bd-related-section {
-        margin-top: 0;
-      }
-
-      .bd-related-title {
-        font-size: 22px;
-        font-weight: 700;
-        color: #ffffff;
-        margin-bottom: 24px;
-      }
-
-      .bd-related-grid {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 20px;
-      }
-
-      .bd-related-card {
-        background: rgba(255, 255, 255, 0.08);
-        backdrop-filter: blur(12px);
-        border-radius: 14px;
-        overflow: hidden;
-        border: 1px solid rgba(255, 255, 255, 0.1);
-        text-decoration: none;
-        color: inherit;
-        transition: transform 0.2s, box-shadow 0.2s;
-        cursor: pointer;
-      }
-
-      .bd-related-card:hover {
-        transform: translateY(-4px);
-        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
-        border-color: rgba(250, 204, 21, 0.6);
-      }
-
-      .bd-related-card img {
-        width: 100%;
-        height: 140px;
-        object-fit: cover;
-      }
-
-      .bd-related-card-body {
-        padding: 16px;
-      }
-
-      .bd-related-card-cat {
-        font-size: 10px;
-        font-weight: 700;
-        color: #000;
-        background: #facc15;
-        padding: 3px 10px;
-        border-radius: 20px;
-        text-transform: uppercase;
-        display: inline-block;
-        margin-bottom: 8px;
-      }
-
-      .bd-related-card-title {
-        font-size: 14px;
-        font-weight: 600;
-        color: #ffffff;
-        line-height: 1.4;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-      }
-
-      /* Responsive */
-      @media (max-width: 992px) {
-        .bd-wrapper {
-          flex-direction: column;
-          gap: 20px;
-        }
-
-        .bd-main {
-          width: 100%;
-          max-width: 100%;
-          position: static;
-        }
-
-        .bd-sidebar {
-          width: 100%;
-          position: static;
-          margin-top: 20px;
-        }
-
-        .bd-sidebar-title,
-        #bdLatestArticles {
-          display: none !important;
-        }
-      }
-
-      @media (max-width: 768px) {
-        .bd-title {
-          font-size: 26px;
-        }
-
-        .bd-related-grid {
-          grid-template-columns: 1fr;
-        }
-
-        .bd-wrapper {
-          padding: 80px 16px 40px;
-        }
-      }
-
-      /* Modern TOC Styles */
-      .bd-toc-wrapper {
-        background: linear-gradient(145deg, rgba(30, 10, 50, 0.6), rgba(15, 5, 25, 0.8));
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        border: 1px solid rgba(255, 255, 255, 0.12);
-        border-radius: 20px;
-        padding: 24px;
-        margin-bottom: 30px;
-        box-shadow: 0 8px 32px rgba(124, 58, 237, 0.15);
-        overflow: hidden;
-      }
-
-      .bd-toc-title {
-        font-size: 32px;
-        font-weight: 700;
-        color: #FFFFFF;
-        margin-bottom: 20px;
-        line-height: 1.2;
-        font-family: inherit;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-      }
-
-      .toc-list {
-        list-style: none;
-        padding: 0;
-        margin: 0;
-        counter-reset: toc-counter;
-      }
-
-      .toc-item {
-        position: relative;
-        line-height: 1.6;
-        transition: all 0.25s ease-in-out;
-      }
-
-      .toc-item:not(:last-child) {
-        border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-      }
-
-      .toc-level-2 {
-        font-size: 18px;
-        counter-increment: toc-counter;
-      }
-
-      .toc-level-3 {
-        font-size: 16px;
-        margin-left: 24px;
-        border-left: 2px solid rgba(168, 85, 247, 0.5);
-        border-bottom: none !important;
-        /* Remove bottom border for nested items */
-      }
-
-      .toc-link {
-        display: flex;
-        align-items: center;
-        color: rgba(255, 255, 255, 0.75);
-        text-decoration: none;
-        padding: 10px 12px;
-        border-radius: 8px;
-        transition: all 0.25s ease-in-out;
-        border-left: 3px solid transparent;
-      }
-
-      .toc-level-2>.toc-link::before {
-        content: counter(toc-counter) ". ";
-        margin-right: 8px;
-        font-weight: 600;
-        color: #A855F7;
-      }
-
-      .toc-level-3>.toc-link {
-        padding-left: 16px;
-      }
-
-      .toc-link:hover {
-        background: rgba(255, 255, 255, 0.06);
-        color: #FFFFFF;
-        box-shadow: 0 0 15px rgba(255, 255, 255, 0.02) inset;
-      }
-
-      .toc-link.active {
-        background: rgba(168, 85, 247, 0.18);
-        color: #FFFFFF;
-        border-left: 3px solid #A855F7;
-        font-weight: 600;
-      }
-
-      .bd-toc-mobile-toggle {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        width: 100%;
-        background: none;
-        border: none;
-        color: #FFFFFF;
-        font-size: 24px;
-        font-weight: 700;
-        cursor: pointer;
-        padding: 0;
-        font-family: inherit;
-      }
-
-      .bd-toc-mobile-toggle i {
-        transition: transform 0.25s ease-in-out;
-        color: #7C3AED;
-      }
-
-      .bd-toc-mobile-toggle.open i {
-        transform: rotate(180deg);
-      }
-
-      #bd-toc-mobile-content {
-        display: none;
-        margin-top: 20px;
-      }
-
-      #bd-toc-mobile-content.open {
-        display: block;
-      }
-
-      @media (max-width: 992px) {
-        .bd-toc-wrapper {
-          padding: 20px;
-          border-radius: 16px;
-          width: 100%;
-          box-sizing: border-box;
-        }
-      }
-    </style>
-
-    <div class="bd-wrapper">
-      <div class="bd-main">
-        <a href="javascript:void(0)" onclick="window.navigate('blog')" class="bd-back">
-          ... [truncated for diff preview]
-          <i class="fa-solid fa-arrow-left"></i> Back to Blog
-        </a>
-
-        <div id="blogDetailLoading" style="text-align: center; padding: 60px;">
-          <i class="fa-solid fa-circle-notch fa-spin fa-2x" style="color: #cbd5e1;"></i>
-        </div>
-
-        <div id="blogDetailContent" style="display: none;">
-          <div class="bd-meta-row">
-            <span id="bd-category" class="bd-cat-badge"></span>
-            <span id="bd-date" class="bd-date-text"></span>
-          </div>
-          <h1 id="bd-title" class="bd-title"></h1>
-          <img id="bd-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
-            class="bd-cover">
-
-          <div id="bd-toc-mobile" class="bd-toc-wrapper bd-toc-mobile" style="display: none;">
-            <button class="bd-toc-mobile-toggle" aria-expanded="false" aria-controls="bd-toc-mobile-content">
-              <span>Table of Contents</span>
-              <i class="fa-solid fa-chevron-down"></i>
-            </button>
-            <div id="bd-toc-mobile-content"></div>
-          </div>
-
-          <div id="bd-html" class="bd-content"></div>
-
-          <!-- Share Bar -->
-          <div class="bd-share-bar">
-            <span class="bd-share-label">Share this article:</span>
-            <button class="bd-share-btn bd-share-whatsapp" id="bdShareWA" title="Share on WhatsApp"><i
-                class="fa-brands fa-whatsapp"></i></button>
-            <button class="bd-share-btn bd-share-twitter" id="bdShareTW" title="Share on X"><i
-                class="fa-brands fa-x-twitter"></i></button>
-            <button class="bd-share-btn bd-share-facebook" id="bdShareFB" title="Share on Facebook"><i
-                class="fa-brands fa-facebook-f"></i></button>
-            <button class="bd-share-btn bd-share-linkedin" id="bdShareLI" title="Share on LinkedIn"><i
-                class="fa-brands fa-linkedin-in"></i></button>
-            <button class="bd-share-btn bd-share-reddit" id="bdShareReddit" title="Share on Reddit"><i
-                class="fa-brands fa-reddit-alien"></i></button>
-            <button class="bd-share-btn bd-share-copy" id="bdShareCopy" title="Copy Link"><i
-                class="fa-solid fa-link"></i></button>
-          </div>
-
-          <!-- Related Posts -->
-          <div class="bd-related-section" id="bdRelatedSection" style="display:none;">
-            <h3 class="bd-related-title">Related Articles</h3>
-            <div class="bd-related-grid" id="bdRelatedGrid"></div>
-          </div>
-        </div>
-
-        <div id="blogDetailError" style="display: none; text-align: center; padding: 60px 20px;">
-          <i class="fa-solid fa-circle-exclamation" style="font-size: 48px; color: #ef4444; margin-bottom: 15px;"></i>
-          <h3 style="font-size: 18px; color: #0f172a;">Article not found</h3>
-          <p style="color: #64748b; font-size: 14px;">The article you are looking for does not exist or has been
-            removed.</p>
-        </div>
-      </div>
-
-      <aside class="bd-sidebar">
-        <h3 class="bd-sidebar-title">Latest Articles</h3>
-        <div id="bdLatestArticles"></div>
-
-        <div class="bd-counselling-cta">
-          <div class="bd-counselling-title">Personal Guidance for NEET Counselling</div>
-          <div class="bd-counselling-sub">Get expert help to secure the best medical college</div>
-          <div class="bd-counselling-features">
-            <div class="bd-counselling-feature">
-              <div class="bd-counselling-icon"><i class="fa-solid fa-user-tie"></i></div>
-              <div class="bd-counselling-text">1-to-1 personalized counselling support</div>
-            </div>
-            <div class="bd-counselling-feature">
-              <div class="bd-counselling-icon"><i class="fa-solid fa-bullseye"></i></div>
-              <div class="bd-counselling-text">Smart college selection strategy</div>
-            </div>
-            <div class="bd-counselling-feature">
-              <div class="bd-counselling-icon"><i class="fa-solid fa-chalkboard-user"></i></div>
-              <div class="bd-counselling-text">Guidance from experienced mentors</div>
-            </div>
-            <div class="bd-counselling-feature">
-              <div class="bd-counselling-icon"><i class="fa-solid fa-tags"></i></div>
-              <div class="bd-counselling-text">Affordable plans for every student</div>
-            </div>
-          </div>
-          <a href="javascript:void(0)" onclick="window.navigate('counselling')" class="bd-counselling-btn">Start
-            Counselling &rarr;</a>
-        </div>
-
-        <div class="bd-ebooks-cta">
-          <div class="bd-ebooks-badge">E-BOOKS</div>
-          <div class="bd-ebooks-title">NEET Counselling Master Toolkit</div>
-          <div class="bd-ebooks-sub">Avoid mistakes and make smarter decisions</div>
-          <ul class="bd-ebooks-features">
-            <li class="bd-ebooks-feature">Step-by-step counselling roadmap</li>
-            <li class="bd-ebooks-feature">Latest cut-offs & seat matrix</li>
-            <li class="bd-ebooks-feature">College selection strategy</li>
-            <li class="bd-ebooks-feature">Round-wise analysis insights</li>
-            <li class="bd-ebooks-feature">Top college preference guide</li>
-          </ul>
-          <a href="javascript:void(0)" onclick="window.navigate('ebooks')" class="bd-ebooks-btn">Get eBooks &rarr;</a>
-        </div>
-      </aside>
+    <!-- Reading Progress Indicator -->
+    <div id="bdReadingProgress" class="bd-progress-track" aria-hidden="true">
+      <div id="bdReadingProgressFill" class="bd-progress-fill"></div>
     </div>
 
-    <script>
-      document.addEventListener("DOMContentLoaded", function () {
-        // Mobile TOC toggle
-        document.body.addEventListener('click', function (e) {
-          const toggleBtn = e.target.closest('.bd-toc-mobile-toggle');
-          if (toggleBtn) {
-            const content = document.getElementById('bd-toc-mobile-content');
-            if (content) {
-              toggleBtn.classList.toggle('open');
-              content.classList.toggle('open');
-              const isExpanded = toggleBtn.classList.contains('open');
-              toggleBtn.setAttribute('aria-expanded', isExpanded);
-            }
-          }
-        });
+    <div class="bd-shell">
+      <div id="bdLayout" class="bd-layout">
+        <!-- Left Sticky Rail: Table of Contents (Desktop) -->
+        <aside class="bd-toc-rail" aria-label="Table of contents">
+          <div class="bd-toc-card">
+            <div class="bd-toc-heading">
+              <i class="fa-solid fa-list-ul" aria-hidden="true"></i>
+              <span>On This Page</span>
+            </div>
+            <nav id="bdTocDesktop" aria-label="Article sections"></nav>
+          </div>
+        </aside>
 
-        // Share buttons (null-safe to prevent crashes if elements are missing)
-        var shareWA = document.getElementById('bdShareWA');
-        if (shareWA) shareWA.addEventListener('click', function () {
-          window.open('https://wa.me/?text=' + encodeURIComponent(document.title + ' ' + window.location.href), '_blank');
-        });
-        var shareTW = document.getElementById('bdShareTW');
-        if (shareTW) shareTW.addEventListener('click', function () {
-          window.open('https://twitter.com/intent/tweet?url=' + encodeURIComponent(window.location.href) + '&text=' + encodeURIComponent(document.getElementById('bd-title').textContent), '_blank');
-        });
-        var shareFB = document.getElementById('bdShareFB');
-        if (shareFB) shareFB.addEventListener('click', function () {
-          window.open('https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(window.location.href), '_blank');
-        });
-        var shareLI = document.getElementById('bdShareLI');
-        if (shareLI) shareLI.addEventListener('click', function () {
-          window.open('https://www.linkedin.com/sharing/share-offsite/?url=' + encodeURIComponent(window.location.href), '_blank');
-        });
-        var shareReddit = document.getElementById('bdShareReddit');
-        if (shareReddit) shareReddit.addEventListener('click', function () {
-          window.open('https://reddit.com/submit?url=' + encodeURIComponent(window.location.href) + '&title=' + encodeURIComponent(document.getElementById('bd-title').textContent), '_blank');
-        });
-        var shareCopy = document.getElementById('bdShareCopy');
-        if (shareCopy) shareCopy.addEventListener('click', function () {
-          var textToCopy = window.location.href;
-          var btn = document.getElementById('bdShareCopy');
+        <!-- Center Column: Main Article Surface -->
+        <main class="bd-main-col">
+          <!-- Loading Skeleton -->
+          <div id="blogDetailLoading" class="bd-loading-card" aria-busy="true" aria-live="polite">
+            <div class="bd-skeleton" style="height: 16px; width: 180px; margin-bottom: 18px;"></div>
+            <div class="bd-skeleton" style="height: 36px; width: 92%; margin-bottom: 12px;"></div>
+            <div class="bd-skeleton" style="height: 36px; width: 68%; margin-bottom: 22px;"></div>
+            <div class="bd-skeleton" style="height: 54px; width: 100%; margin-bottom: 24px;"></div>
+            <div class="bd-skeleton" style="aspect-ratio: 16 / 9; width: 100%; margin-bottom: 28px;"></div>
+            <div class="bd-skeleton" style="height: 18px; width: 100%; margin-bottom: 12px;"></div>
+            <div class="bd-skeleton" style="height: 18px; width: 95%; margin-bottom: 12px;"></div>
+            <div class="bd-skeleton" style="height: 18px; width: 82%;"></div>
+          </div>
 
-          function showSuccess() {
-            btn.innerHTML = '<i class="fa-solid fa-check"></i>';
-            setTimeout(function () { btn.innerHTML = '<i class="fa-solid fa-link"></i>'; }, 2000);
-          }
+          <!-- Article Content -->
+          <article id="blogDetailContent" class="bd-article-surface" style="display: none;">
+            <header class="bd-article-header">
+              <nav class="bd-breadcrumb" aria-label="Breadcrumb">
+                <a href="#home" onclick="event.preventDefault(); window.navigate('home');">Home</a>
+                <span class="bd-breadcrumb-sep" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+                <a href="#blog" onclick="event.preventDefault(); window.navigate('blog');">Blog</a>
+                <span class="bd-breadcrumb-sep" aria-hidden="true"><i class="fa-solid fa-chevron-right"></i></span>
+                <span id="bdBreadcrumbCat" class="bd-breadcrumb-current">Counselling Guide</span>
+              </nav>
 
-          if (navigator.clipboard && window.isSecureContext) {
-            navigator.clipboard.writeText(textToCopy).then(showSuccess).catch(function () {
-              fallbackCopy(textToCopy);
-            });
-          } else {
-            fallbackCopy(textToCopy);
-          }
+              <div class="bd-header-top">
+                <span id="bd-category" class="bd-cat-badge">Counselling Guide</span>
+                <a href="#blog" onclick="event.preventDefault(); window.navigate('blog');" class="bd-back-link">
+                  <i class="fa-solid fa-arrow-left" aria-hidden="true"></i> All Articles
+                </a>
+              </div>
 
-          function fallbackCopy(text) {
-            var textArea = document.createElement("textarea");
-            textArea.value = text;
-            textArea.style.position = "fixed";
-            textArea.style.opacity = "0";
-            document.body.appendChild(textArea);
-            textArea.focus();
-            textArea.select();
-            try {
-              document.execCommand('copy');
-              showSuccess();
-            } catch (err) {
-              // If all fails, at least show it to the user
-            }
-            document.body.removeChild(textArea);
-          }
-        });
+              <h1 id="bd-title" class="bd-title"></h1>
+              <p id="bd-dek" class="bd-dek" style="display: none;"></p>
 
-        const oldNav = window.navigate;
-        window.navigate = async function (route) {
-          if (!route.startsWith('blog/')) {
-            if (oldNav) oldNav(route);
-            return;
-          }
-          const extractedSlug = route.split('/')[1];
-          if (!extractedSlug) {
-            if (oldNav) oldNav(route);
-            return;
-          }
-          window.currentBlogSlug = extractedSlug;
+              <div class="bd-meta-bar">
+                <div class="bd-meta-left">
+                  <div id="bd-author-avatar" class="bd-author-avatar" aria-hidden="true">D</div>
+                  <div class="bd-author-info">
+                    <span id="bd-author" class="bd-author-name">DC NEET Counselling</span>
+                    <div class="bd-meta-details">
+                      <span class="bd-meta-item">
+                        <i class="fa-regular fa-calendar" aria-hidden="true"></i>
+                        <span>Published <time id="bd-date"></time></span>
+                      </span>
+                      <span id="bd-updated-wrap" class="bd-meta-item" style="display: none;">
+                        <i class="fa-solid fa-rotate" aria-hidden="true"></i>
+                        <span>Updated <time id="bd-updated"></time></span>
+                      </span>
+                      <span class="bd-meta-item">
+                        <i class="fa-regular fa-clock" aria-hidden="true"></i>
+                        <span id="bd-readtime">5 min read</span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
 
-          if (window.NProgress) {
-            NProgress.configure({ showSpinner: false });
-            NProgress.start();
-          }
+                <div class="bd-meta-actions">
+                  <button type="button" id="bdBookmarkBtn" class="bd-action-btn" aria-pressed="false"
+                    title="Bookmark this article">
+                    <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
+                    <span class="bd-bookmark-label">Save</span>
+                  </button>
+                  <button type="button" id="bdHeaderShareBtn" class="bd-action-btn" title="Share this article">
+                    <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
+                    <span>Share</span>
+                  </button>
+                </div>
+              </div>
+            </header>
 
-          if (route.startsWith('blog/') && window.currentBlogSlug) {
-            const slug = window.currentBlogSlug;
-            document.getElementById('blogDetailError').style.display = 'none';
+            <!-- Featured Image Frame -->
+            <figure id="bd-cover-frame" class="bd-cover-frame" style="display: none; margin-left: 0; margin-right: 0;">
+              <img id="bd-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                alt="" class="bd-cover" />
+            </figure>
 
-            let gTocItems = [];
-            let gTocHtmlStr = '';
-            const latestContainer = document.getElementById('bdLatestArticles');
-            if (latestContainer) {
-              latestContainer.innerHTML = '<div class="bd-latest-item" style="pointer-events:none;opacity:0.6;animation:pulse 1.5s infinite"><div class="bd-latest-img-ph" style="background:#eee;"></div><div class="bd-latest-info" style="flex:1"><div style="height:14px; background:#eee; border-radius:4px; margin-bottom:6px; width:90%;"></div><div style="height:14px; background:#eee; border-radius:4px; margin-bottom:6px; width:60%;"></div><div style="height:10px; background:#eee; border-radius:4px; width:40%;"></div></div></div>'.repeat(3);
-            }
+            <!-- Mobile & Tablet Expandable TOC -->
+            <div id="bd-toc-mobile" class="bd-toc-mobile" style="display: none;">
+              <button type="button" class="bd-toc-mobile-toggle" aria-expanded="false"
+                aria-controls="bd-toc-mobile-content">
+                <span class="bd-toc-mobile-label">
+                  <i class="fa-solid fa-list-ul" aria-hidden="true"></i>
+                  <span>Table of Contents</span>
+                  <span id="bdTocMobileCount" class="bd-toc-count">0</span>
+                </span>
+                <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+              </button>
+              <div id="bd-toc-mobile-content"></div>
+            </div>
 
-            try {
-              if (!window.supabaseClient) {
-                await new Promise(function (resolve) {
-                  var elapsed = 0;
-                  var t = setInterval(function () {
-                    if (window.supabaseClient || elapsed >= 6000) {
-                      clearInterval(t);
-                      resolve();
-                    }
-                    elapsed += 50;
-                  }, 50);
-                });
-              }
-              let data;
-              try {
-                const res = await window.supabaseClient
-                  .from('blog_posts')
-                  .select('*')
-                  .eq('slug', slug)
-                  .single();
+            <!-- Main Rendered Article Body -->
+            <div id="bd-html" class="bd-content"></div>
 
-                if (res.error || !res.data) throw new Error("Not found");
-                data = res.data;
+            <!-- Article Footer -->
+            <footer class="bd-article-footer">
+              <div class="bd-share-bar">
+                <div class="bd-share-left">
+                  <span class="bd-share-label">Share this guide:</span>
+                  <button type="button" class="bd-share-btn bd-share-whatsapp" id="bdShareWA"
+                    aria-label="Share on WhatsApp" title="Share on WhatsApp"><i class="fa-brands fa-whatsapp"
+                      aria-hidden="true"></i></button>
+                  <button type="button" class="bd-share-btn bd-share-twitter" id="bdShareTW" aria-label="Share on X"
+                    title="Share on X"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i></button>
+                  <button type="button" class="bd-share-btn bd-share-facebook" id="bdShareFB"
+                    aria-label="Share on Facebook" title="Share on Facebook"><i class="fa-brands fa-facebook-f"
+                      aria-hidden="true"></i></button>
+                  <button type="button" class="bd-share-btn bd-share-linkedin" id="bdShareLI"
+                    aria-label="Share on LinkedIn" title="Share on LinkedIn"><i class="fa-brands fa-linkedin-in"
+                      aria-hidden="true"></i></button>
+                  <button type="button" class="bd-share-btn bd-share-reddit" id="bdShareReddit"
+                    aria-label="Share on Reddit" title="Share on Reddit"><i class="fa-brands fa-reddit-alien"
+                      aria-hidden="true"></i></button>
+                  <button type="button" class="bd-share-btn" id="bdShareCopy" aria-label="Copy article link"
+                    title="Copy Link"><i class="fa-solid fa-link" aria-hidden="true"></i></button>
+                </div>
+                <button type="button" id="bdFooterBookmarkBtn" class="bd-action-btn" aria-pressed="false">
+                  <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
+                  <span class="bd-bookmark-label">Save</span>
+                </button>
+              </div>
 
-                // --- SEO HEAD INJECTION ---
-                document.title = data.meta_title || data.title || "DC NEET Counselling Blog";
+              <!-- Footer Community Integration -->
+              <div class="bd-community-card" style="margin-top: 0; margin-bottom: 24px;">
+                <div class="bd-community-copy">
+                  <div class="bd-community-kicker">Stay Updated</div>
+                  <h3 class="bd-community-title">Never Miss a NEET Counselling Deadline</h3>
+                  <p class="bd-community-desc">Join thousands of NEET aspirants getting daily round notifications and
+                    cutoff PDFs.</p>
+                </div>
+                <div class="bd-community-actions">
+                  <a href="https://chat.whatsapp.com/C6FfV9MqTHd8mU0CliYW2T?s=cl&p=a&ilr=4" target="_blank"
+                    rel="noopener noreferrer" class="bd-community-btn bd-community-btn--wa">
+                    <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp Group
+                  </a>
+                  <a href="https://t.me/DCNEETCOUNSELLING2025" target="_blank" rel="noopener noreferrer"
+                    class="bd-community-btn bd-community-btn--tg">
+                    <i class="fa-brands fa-telegram" aria-hidden="true"></i> Telegram Channel
+                  </a>
+                </div>
+              </div>
 
-                let metaDesc = document.querySelector('meta[name="description"]');
-                if (!metaDesc) {
-                  metaDesc = document.createElement('meta');
-                  metaDesc.name = "description";
-                  document.head.appendChild(metaDesc);
-                }
-                metaDesc.content = data.meta_description || data.short_description || "";
+              <!-- Footer Counselling CTA -->
+              <div class="bd-footer-cta">
+                <div class="bd-footer-cta-copy">
+                  <span class="bd-footer-cta-kicker">DC NEET Counselling Support</span>
+                  <h3 class="bd-footer-cta-title">Need Help Securing the Right Medical Seat?</h3>
+                  <p class="bd-footer-cta-desc">Work with experienced counsellors for personalized AIQ &amp; State Quota
+                    preference lists.</p>
+                </div>
+                <div class="bd-footer-cta-actions">
+                  <a href="#counselling" onclick="event.preventDefault(); window.navigate('counselling');"
+                    class="bd-btn-primary">Start Counselling &rarr;</a>
+                  <a href="#predictor" onclick="event.preventDefault(); window.navigate('predictor');"
+                    class="bd-footer-cta-secondary">Try Predictor</a>
+                </div>
+              </div>
 
-                let metaKeywords = document.querySelector('meta[name="keywords"]');
-                if (!metaKeywords) {
-                  metaKeywords = document.createElement('meta');
-                  metaKeywords.name = "keywords";
-                  document.head.appendChild(metaKeywords);
-                }
-                let kws = [];
-                if (data.primary_keyword) kws.push(data.primary_keyword);
-                if (data.tags && data.tags.length) kws = kws.concat(data.tags);
-                else if (data.keywords) kws.push(data.keywords);
-                if (kws.length > 0) metaKeywords.content = kws.join(", ");
+              <!-- Related Articles -->
+              <section class="bd-related-section" id="bdRelatedSection" style="display: none;"
+                aria-label="Related Articles">
+                <h2 class="bd-related-title">Related Articles</h2>
+                <div class="bd-related-grid" id="bdRelatedGrid"></div>
+              </section>
+            </footer>
+          </article>
 
-                // --- JSON-LD STRUCTURED DATA ---
-                let oldSchema = document.getElementById('blog-schema');
-                if (oldSchema) oldSchema.remove();
+          <!-- Error / Not Found State -->
+          <div id="blogDetailError" class="bd-error-card" style="display: none;">
+            <div class="bd-error-icon"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i></div>
+            <h2 class="bd-error-title">Article not found</h2>
+            <p class="bd-error-desc">The article you are looking for does not exist, may have been moved, or failed to
+              load.</p>
+            <a href="#blog" onclick="event.preventDefault(); window.navigate('blog');" class="bd-btn-primary">Browse All
+              Articles</a>
+          </div>
+        </main>
 
-                const schemaData = {
-                  "@context": "https://schema.org",
-                  "@graph": [
-                    {
-                      "@type": "Article",
-                      "headline": data.title,
-                      "description": data.meta_description || data.short_description || "",
-                      "image": data.image_url || data.thumbnail_url || "https://dcneetcounselling.com/assets/logo.webp",
-                      "author": {
-                        "@type": "Person",
-                        "name": data.author || "DC NEET Counselling"
-                      },
-                      "publisher": {
-                        "@type": "Organization",
-                        "name": "DC NEET Counselling",
-                        "logo": {
-                          "@type": "ImageObject",
-                          "url": "https://dcneetcounselling.com/assets/logo.webp"
-                        }
-                      },
-                      "datePublished": data.published_at || data.created_at || new Date().toISOString(),
-                      "dateModified": data.updated_at || data.created_at || new Date().toISOString()
-                    }
-                  ]
-                };
+        <!-- Right Column: Contextual Counselling Sidebar -->
+        <aside class="bd-sidebar" aria-label="Counselling Tools and Latest Articles">
+          <!-- Contextual Primary CTA -->
+          <div class="bd-side-card bd-side-card--brand">
+            <span id="bdSideBrandKicker" class="bd-side-kicker">1-to-1 Expert Mentorship</span>
+            <h2 id="bdSideBrandTitle" class="bd-side-title">Personal Guidance for NEET Counselling</h2>
+            <p id="bdSideBrandDesc" class="bd-side-sub">Avoid choice-filling mistakes with personalized mentor review
+              for AIQ &amp; State rounds.</p>
+            <button type="button" id="bdSideBrandBtn" class="bd-btn-primary bd-side-cta-full"
+              onclick="window.navigate('counselling')">Book Personal Counselling &rarr;</button>
+          </div>
 
-                if (data.faq_schema && data.faq_schema.mainEntity) {
-                  schemaData["@graph"].push({
-                    "@type": "FAQPage",
-                    "mainEntity": data.faq_schema.mainEntity
-                  });
-                }
+          <!-- Platform Counselling Tools -->
+          <div class="bd-side-card">
+            <h2 class="bd-side-title" style="margin-bottom: 12px;">Counselling Tools</h2>
+            <div class="bd-tools-list">
+              <a href="#predictor" data-tool="predictor" class="bd-tool-link"
+                onclick="event.preventDefault(); window.navigate('predictor');">
+                <span class="bd-tool-icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span>
+                <span class="bd-tool-text">
+                  <span class="bd-tool-name">College Predictor</span>
+                  <span class="bd-tool-desc">Estimate AIQ &amp; State chances</span>
+                </span>
+                <i class="fa-solid fa-chevron-right bd-tool-arrow" aria-hidden="true"></i>
+              </a>
+              <a href="#preference-maker" data-tool="preference-maker" class="bd-tool-link"
+                onclick="event.preventDefault(); window.navigate('preference-maker');">
+                <span class="bd-tool-icon"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span>
+                <span class="bd-tool-text">
+                  <span class="bd-tool-name">Preference Maker</span>
+                  <span class="bd-tool-desc">Build ordered choice lists</span>
+                </span>
+                <i class="fa-solid fa-chevron-right bd-tool-arrow" aria-hidden="true"></i>
+              </a>
+              <a href="#colleges" data-tool="colleges" class="bd-tool-link"
+                onclick="event.preventDefault(); window.navigate('colleges');">
+                <span class="bd-tool-icon"><i class="fa-solid fa-building-columns" aria-hidden="true"></i></span>
+                <span class="bd-tool-text">
+                  <span class="bd-tool-name">College Information</span>
+                  <span class="bd-tool-desc">Fees, bonds &amp; seat matrix</span>
+                </span>
+                <i class="fa-solid fa-chevron-right bd-tool-arrow" aria-hidden="true"></i>
+              </a>
+              <a href="#ebooks" data-tool="ebooks" class="bd-tool-link"
+                onclick="event.preventDefault(); window.navigate('ebooks');">
+                <span class="bd-tool-icon"><i class="fa-solid fa-book-open" aria-hidden="true"></i></span>
+                <span class="bd-tool-text">
+                  <span class="bd-tool-name">Counselling eBooks</span>
+                  <span class="bd-tool-desc">Master toolkits &amp; cutoffs</span>
+                </span>
+                <i class="fa-solid fa-chevron-right bd-tool-arrow" aria-hidden="true"></i>
+              </a>
+              <a href="https://wa.me/918000258339?text=Hello,%20I%20want%20to%20enquire%20about%20counselling"
+                target="_blank" rel="noopener noreferrer" data-tool="counselling" class="bd-tool-link">
+                <span class="bd-tool-icon"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></span>
+                <span class="bd-tool-text">
+                  <span class="bd-tool-name">Personal Counselling</span>
+                  <span class="bd-tool-desc">WhatsApp: +91 8000258339</span>
+                </span>
+                <i class="fa-solid fa-chevron-right bd-tool-arrow" aria-hidden="true"></i>
+              </a>
+            </div>
+          </div>
 
-                const scriptSchema = document.createElement('script');
-                scriptSchema.id = 'blog-schema';
-                scriptSchema.type = 'application/ld+json';
-                scriptSchema.text = JSON.stringify(schemaData);
-                document.head.appendChild(scriptSchema);
+          <!-- Latest Articles -->
+          <div class="bd-side-card">
+            <h2 class="bd-side-title" style="margin-bottom: 14px;">Latest Articles</h2>
+            <div id="bdLatestArticles" class="bd-latest-list"></div>
+          </div>
+        </aside>
+      </div>
+    </div>
 
-                document.getElementById('bd-title').textContent = data.title;
-                document.getElementById('bd-category').textContent = data.category || 'General';
-                document.getElementById('bd-date').textContent = new Date(data.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'long', year: 'numeric' });
-
-                let contentHtml = data.content || '';
-                // Safety fix: Remove literal \n characters from content
-                contentHtml = contentHtml.replace(/\\n/g, ' ');
-
-                const ctaHtml = `
-<div style="text-align:center; margin:30px 0; clear:both;">
-  <a href="https://chat.whatsapp.com/C6FfV9MqTHd8mU0CliYW2T?s=cl&p=a&ilr=4" target="_blank"
-     style="background:#25D366;color:white !important;padding:12px 20px;margin:5px;border-radius:8px;text-decoration:none !important;font-weight:bold;display:inline-block;box-shadow:0 4px 10px rgba(37,211,102,0.3);transition:transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
-     <i class="fa-brands fa-whatsapp" style="margin-right:6px;font-size:16px;"></i>Join WhatsApp Group
-  </a>
-  <a href="https://t.me/DCNEETCOUNSELLING2025" target="_blank"
-     style="background:#0088cc;color:white !important;padding:12px 20px;margin:5px;border-radius:8px;text-decoration:none !important;font-weight:bold;display:inline-block;box-shadow:0 4px 10px rgba(0,136,204,0.3);transition:transform 0.2s;" onmouseover="this.style.transform='translateY(-2px)'" onmouseout="this.style.transform='translateY(0)'">
-     <i class="fa-brands fa-telegram" style="margin-right:6px;font-size:16px;"></i>Join Telegram Channel
-  </a>
-</div>`;
-
-                if (!contentHtml.includes('https://chat.whatsapp.com/C6FfV9MqTHd8mU0CliYW2T')) {
-                  let pCount = 0;
-                  let insertIndex = -1;
-                  let searchIdx = 0;
-                  while (pCount < 2) {
-                    let nextP = contentHtml.indexOf('</p>', searchIdx);
-                    if (nextP === -1) break;
-                    pCount++;
-                    searchIdx = nextP + 4;
-                    insertIndex = searchIdx;
-                  }
-                  if (pCount >= 2 && insertIndex !== -1) {
-                    contentHtml = contentHtml.slice(0, insertIndex) + ctaHtml + contentHtml.slice(insertIndex);
-                  } else {
-                    contentHtml += ctaHtml;
-                  }
-                }
-
-                if (data.youtube_url) {
-                  const match = data.youtube_url.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&]+)/);
-                  const ytId = match ? match[1] : null;
-                  if (ytId) {
-                    const ytHtml = `
-<div class="youtube-section" style="margin: 30px 0;">
-  <h3 style="font-size: 20px; font-weight: 700; margin-bottom: 15px; color: #ffffff !important;">&#128250; Watch Related Video</h3>
-  <div class="video-wrapper" style="position: relative; padding-bottom: 56.25%; height: 0;">
-    <iframe style="position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: 12px; border: none;" src="https://www.youtube.com/embed/${ytId}" title="YouTube video" allowfullscreen loading="lazy"></iframe>
-  </div>
-</div>`;
-                    let pCount = 0;
-                    let insertIndex = -1;
-                    let searchIdx = 0;
-                    while (pCount < 3) {
-                      let nextP = contentHtml.indexOf('</p>', searchIdx);
-                      if (nextP === -1) break;
-                      pCount++;
-                      searchIdx = nextP + 4;
-                      insertIndex = searchIdx;
-                    }
-                    if (insertIndex !== -1) {
-                      contentHtml = contentHtml.slice(0, insertIndex) + ytHtml + contentHtml.slice(insertIndex);
-                    } else {
-                      contentHtml += ytHtml;
-                    }
-                  }
-                }
-
-                const tempDiv = document.createElement('div');
-                tempDiv.innerHTML = contentHtml;
-                const pk = data.primary_keyword || '';
-                const sk = data.secondary_keywords && data.secondary_keywords.length > 0 ? data.secondary_keywords : [];
-
-                if (pk) {
-                  let h1 = tempDiv.querySelector('h1');
-                  if (!h1) { h1 = document.createElement('h1'); tempDiv.prepend(h1); }
-                  if (!h1.textContent.toLowerCase().includes(pk.toLowerCase())) { h1.textContent = h1.textContent + " - " + pk; }
-                  const firstP = tempDiv.querySelector('p');
-                  if (firstP && !firstP.textContent.toLowerCase().includes(pk.toLowerCase())) { firstP.innerHTML = `<strong>${pk}</strong>: ${firstP.innerHTML}`; }
-                }
-
-                // Secondary keywords injection removed — was adding unwanted brackets to headings
-
-                // TOC Generation
-                gTocItems = [];
-                const allHeadings = tempDiv.querySelectorAll('h2');
-                allHeadings.forEach((h, idx) => {
-                  if (!h.textContent.trim()) return;
-                  let id = h.getAttribute('id');
-                  if (!id) {
-                    id = 'section-' + h.textContent.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-                    if (id === 'section-') id = 'section-' + idx;
-                    let counter = 1;
-                    let uniqueId = id;
-                    while (tempDiv.querySelector('#' + uniqueId)) {
-                      uniqueId = id + '-' + counter++;
-                    }
-                    h.setAttribute('id', uniqueId);
-                  }
-                  gTocItems.push({
-                    id: h.getAttribute('id'),
-                    text: h.textContent.trim().replace(/^➤\s*/, ''), // Remove arrow from TOC if present
-                    level: h.tagName.toLowerCase() === 'h2' ? 2 : 3
-                  });
-                });
-
-                function buildTocHTML(items) {
-                  if (items.length === 0) return '';
-                  let html = '<ul class="toc-list">';
-                  items.forEach(item => {
-                    html += `<li class="toc-item toc-level-${item.level}"><a href="#${item.id}" class="toc-link" data-target="${item.id}">${item.text}</a></li>`;
-                  });
-                  html += '</ul>';
-                  return html;
-                }
-
-                gTocHtmlStr = buildTocHTML(gTocItems);
-
-                tempDiv.querySelectorAll('img').forEach((imgTag, i) => {
-                  imgTag.setAttribute('loading', 'lazy');
-                  if (!imgTag.getAttribute('alt') || imgTag.getAttribute('alt').trim() === '') { imgTag.setAttribute('alt', `${pk} - Image ${i + 1}`); }
-                  let src = imgTag.getAttribute('src');
-                  if (src && src.includes('/storage/v1/object/public/')) {
-                    const optimizedSrc = src.replace('/storage/v1/object/public/', '/storage/v1/render/image/public/') + '?format=webp&quality=80&width=800';
-                    imgTag.setAttribute('src', optimizedSrc);
-                    imgTag.setAttribute('onerror', `if(this.src!=='${src}'){this.src='${src}';}`);
-                  }
-                });
-
-                // Wrap tables for mobile responsiveness
-                tempDiv.querySelectorAll('table').forEach(table => {
-                  if (table.parentNode.classList.contains('table-responsive-wrapper')) return;
-                  const wrapper = document.createElement('div');
-                  wrapper.className = 'table-responsive-wrapper';
-                  table.parentNode.insertBefore(wrapper, table);
-                  wrapper.appendChild(table);
-                });
-
-                contentHtml = tempDiv.innerHTML;
-                document.getElementById('bd-html').innerHTML = contentHtml;
-
-                const img = document.getElementById('bd-image');
-                if (data.image_url) {
-                  let finalImgUrl = data.image_url;
-                  // Optimize with Supabase Image Transformation if applicable
-                  if (finalImgUrl.includes('/storage/v1/object/public/')) {
-                    const separator = finalImgUrl.includes('?') ? '&' : '?';
-                    finalImgUrl = finalImgUrl.replace('/storage/v1/object/public/', '/storage/v1/render/image/public/') + separator + 'format=webp&quality=80&width=1000';
-                  }
-
-                  // Preload for superfast LCP
-                  const existingPreload = document.getElementById('blog-hero-preload');
-                  if (existingPreload) existingPreload.remove();
-                  const preload = document.createElement('link');
-                  preload.id = 'blog-hero-preload';
-                  preload.rel = 'preload';
-                  preload.as = 'image';
-                  preload.href = finalImgUrl;
-                  preload.setAttribute('fetchpriority', 'high');
-                  document.head.appendChild(preload);
-
-                  img.src = finalImgUrl;
-                  img.setAttribute('alt', pk || data.title);
-                  img.setAttribute('fetchpriority', 'high');
-                  img.setAttribute('loading', 'eager');
-
-                  // Fallback if transformation fails
-                  img.onerror = function () {
-                    if (this.src !== data.image_url) {
-                      console.warn("Image transformation failed, falling back to original");
-                      this.src = data.image_url;
-                    } else {
-                      // Even original failed, hide it to avoid broken icon
-                      this.style.display = 'none';
-                    }
-                  };
-
-                  img.style.display = 'block';
-                } else {
-                  img.style.display = 'none';
-                }
-
-                if (oldNav) oldNav(route);
-                document.getElementById('blogDetailLoading').style.display = 'none';
-                document.getElementById('blogDetailContent').style.display = 'block';
-              } catch (err) {
-                console.error("Fetch Error:", err);
-                if (oldNav) oldNav(route);
-                document.getElementById('blogDetailLoading').style.display = 'none';
-                document.getElementById('blogDetailError').style.display = 'block';
-              }
-
-
-              // Fetch related posts & Auto-inline links
-              try {
-                let related = [];
-                let latest = [];
-                let allCache = null;
-                try { allCache = sessionStorage.getItem('dc_blogs_cache'); } catch (e) { }
-
-                if (allCache) {
-                  const all = JSON.parse(allCache);
-
-                  // 1. Auto-Inline Links
-                  all.forEach(p => {
-                    if (p.slug !== slug && p.primary_keyword && p.primary_keyword.length > 4) {
-                      try {
-                        const regex = new RegExp(`(?<!<[^>]*)\\b(${p.primary_keyword})\\b(?![^<]*>)`, 'i');
-                        if (contentHtml.match(regex)) {
-                          contentHtml = contentHtml.replace(regex, `<a href="#blog/${p.slug}" style="color: #facc15; text-decoration: underline; font-weight: 500;">$1</a>`);
-                        }
-                      } catch (regexErr) {
-                        // Older browser doesn't support lookbehind, skip inline linking
-                      }
-                    }
-                  });
-                  document.getElementById('bd-html').innerHTML = contentHtml; // Update with inline links
-
-                  // 2. Score Related Posts
-                  let scored = all.filter(p => p.slug !== slug).map(p => {
-                    let score = 0;
-                    if (data.tags && p.tags) {
-                      score += p.tags.filter(t => data.tags.includes(t)).length * 2;
-                    }
-                    if (data.primary_keyword && p.primary_keyword === data.primary_keyword) score += 3;
-                    if (data.category && p.category === data.category) score += 1;
-                    return { ...p, score };
-                  });
-                  scored.sort((a, b) => b.score - a.score);
-                  related = scored.slice(0, 5);
-                  latest = all.filter(p => p.slug !== slug).slice(0, 5);
-                } else {
-                  const { data: relData } = await window.supabaseClient
-                    .from('blog_posts')
-                    .select('title, slug, image_url, category, tags, primary_keyword')
-                    .eq('is_published', true)
-                    .neq('slug', slug)
-                    .limit(5);
-                  related = relData;
-
-                  const { data: latData } = await window.supabaseClient
-                    .from('blog_posts')
-                    .select('id, title, image_url, created_at, slug')
-                    .eq('is_published', true)
-                    .neq('slug', slug)
-                    .order('created_at', { ascending: false })
-                    .limit(5);
-                  latest = latData;
-                }
-
-                const relSection = document.getElementById('bdRelatedSection');
-                const relGrid = document.getElementById('bdRelatedGrid');
-                if (related && related.length > 0) {
-                  relGrid.innerHTML = '';
-                  related.forEach(function (r) {
-                    const optimizedRImg = r.image_url && r.image_url.includes('/storage/v1/object/public/')
-                      ? r.image_url.replace('/storage/v1/object/public/', '/storage/v1/render/image/public/') + '?format=webp&quality=80&width=400'
-                      : r.image_url;
-
-                    var imgH = r.image_url
-                      ? '<img src="' + optimizedRImg + '" alt="' + r.title + '" loading="lazy" onerror="if(this.src!==\'' + r.image_url + '\'){this.src=\'' + r.image_url + '\';}">'
-                      : '<div style="height:140px;background:linear-gradient(135deg,#f1f5f9,#e2e8f0);display:flex;align-items:center;justify-content:center;color:#94a3b8;"><i class="fa-solid fa-image fa-2x"></i></div>';
-                    var card = document.createElement('a');
-                    card.href = 'javascript:void(0)';
-                    card.className = 'bd-related-card';
-                    card.onclick = function () { window.navigate('blog/' + r.slug); };
-                    card.innerHTML = imgH + '<div class="bd-related-card-body"><div class="bd-related-card-cat">' + (r.category || 'General') + '</div><div class="bd-related-card-title">' + r.title + '</div></div>';
-                    relGrid.appendChild(card);
-                  });
-                  relSection.style.display = 'block';
-                } else {
-                  relSection.style.display = 'none';
-                }
-              } catch (e) {
-                console.log('Could not load related posts');
-              }
-
-              // Fetch latest posts for sidebar
-              try {
-                let latest = [];
-                const allCache = sessionStorage.getItem('dc_blogs_cache');
-                if (allCache) {
-                  const all = JSON.parse(allCache);
-                  latest = all.filter(p => p.slug !== slug).slice(0, 5);
-                } else {
-                  const { data: latData } = await window.supabaseClient
-                    .from('blog_posts')
-                    .select('id, title, image_url, created_at, slug')
-                    .eq('is_published', true)
-                    .neq('slug', slug)
-                    .order('created_at', { ascending: false })
-                    .limit(5);
-                  latest = latData;
-                }
-
-                if (latestContainer) {
-                  if (latest && latest.length > 0) {
-                    latestContainer.innerHTML = '';
-                    latest.forEach(function (r) {
-                      const dateStr = new Date(r.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
-
-                      const optimizedLatImg = r.image_url && r.image_url.includes('/storage/v1/object/public/')
-                        ? r.image_url.replace('/storage/v1/object/public/', '/storage/v1/render/image/public/') + '?format=webp&quality=80&width=150'
-                        : r.image_url;
-
-                      const imgHtml = r.image_url
-                        ? '<img src="' + optimizedLatImg + '" loading="lazy" class="bd-latest-img" alt="' + r.title + '" onerror="if(this.src!==\'' + r.image_url + '\'){this.src=\'' + r.image_url + '\';}">'
-                        : '<div class="bd-latest-img-ph"><i class="fa-solid fa-image"></i></div>';
-
-                      const itemHtml = '<a href="javascript:void(0)" class="bd-latest-item" onclick="window.navigate(\'blog/' + r.slug + '\')">' +
-                        imgHtml +
-                        '<div class="bd-latest-info">' +
-                        '<div class="bd-latest-title" title="' + r.title + '">' + r.title + '</div>' +
-                        '<div class="bd-latest-date">' + dateStr + '</div>' +
-                        '</div>' +
-                        '</a>';
-                      latestContainer.insertAdjacentHTML('beforeend', itemHtml);
-                    });
-                  } else {
-                    latestContainer.innerHTML = '<p style="color:#757575; font-size:14px;">No articles available</p>';
-                  }
-                }
-              } catch (e) {
-                console.log('Could not load latest articles');
-                if (latestContainer) latestContainer.innerHTML = '<p style="color:#757575; font-size:14px;">No articles available</p>';
-              }
-
-              // Inject TOC and attach observer globally
-              const mobileTocContainer = document.getElementById('bd-toc-mobile-content');
-              const mobileTocWrapper = document.getElementById('bd-toc-mobile');
-
-              if (mobileTocContainer) mobileTocContainer.innerHTML = gTocHtmlStr;
-              if (mobileTocWrapper) mobileTocWrapper.style.display = 'block';
-            } else {
-              if (mobileTocWrapper) mobileTocWrapper.style.display = 'none';
-            }
-
-            setTimeout(() => {
-              if (window.tocObserver) {
-                window.tocObserver.disconnect();
-              }
-              const observerOptions = {
-                root: null,
-                rootMargin: '-100px 0px -60% 0px',
-                threshold: 0
-              };
-              const activeTOCItem = (id) => {
-                document.querySelectorAll('.toc-link').forEach(link => {
-                  if (link.getAttribute('data-target') === id) {
-                    link.classList.add('active');
-                  } else {
-                    link.classList.remove('active');
-                  }
-                });
-              };
-              window.tocObserver = new IntersectionObserver((entries) => {
-                let activeId = null;
-                entries.forEach(entry => {
-                  if (entry.isIntersecting) {
-                    activeId = entry.target.id;
-                  }
-                });
-                if (activeId) activeTOCItem(activeId);
-              }, observerOptions);
-
-              document.querySelectorAll('#bd-html h2').forEach(h => window.tocObserver.observe(h));
-
-              document.querySelectorAll('.toc-link').forEach(link => {
-                link.addEventListener('click', (e) => {
-                  e.preventDefault();
-                  const targetId = link.getAttribute('data-target');
-                  const targetEl = document.getElementById(targetId);
-                  if (!targetEl) return;
-
-                  // Step 1: Collapse the TOC accordion FIRST
-                  const mobileToggle = document.querySelector('.bd-toc-mobile-toggle');
-                  const mobileContent = document.getElementById('bd-toc-mobile-content');
-                  if (mobileToggle && mobileContent) {
-                    mobileToggle.classList.remove('open');
-                    mobileContent.classList.remove('open');
-                    mobileToggle.setAttribute('aria-expanded', 'false');
-                  }
-
-                  // Step 2: Wait for DOM reflow after accordion collapse,
-                  // THEN calculate position and scroll
-                  requestAnimationFrame(() => {
-                    requestAnimationFrame(() => {
-                      const headerEl = document.getElementById('header-container');
-                      const headerHeight = headerEl ? headerEl.offsetHeight : 80;
-                      const extraSpacing = 20;
-                      const targetTop = targetEl.getBoundingClientRect().top + window.scrollY;
-
-                      window.scrollTo({
-                        top: targetTop - headerHeight - extraSpacing,
-                        behavior: 'smooth'
-                      });
-                    });
-                  });
-                });
-              });
-            }, 150);
-
-          } catch (err) {
-            if (oldNav) oldNav(route);
-            document.getElementById('blogDetailLoading').style.display = 'none';
-            document.getElementById('blogDetailError').style.display = 'block';
-          }
-          if (window.NProgress) NProgress.done();
-        }
-      };
-
-      // If we landed here on page load, trigger the load
-      if (window.location.hash.startsWith('#blog/') && window.currentBlogSlug) {
-        window.navigate(window.location.hash.substring(1));
-      }
-      });
-    </script>
+    <div id="bdToast" class="bd-toast" role="status" aria-live="polite"></div>
   </div>
 
   <!-- Footer Section -->
@@ -16084,6 +14501,8 @@
   <script defer src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"></script>
   <script defer src="js/college_components.js?v=2026.12.10.1"></script>
   <script defer src="js/college.js?v=2026.12.09.1"></script>
+  <script defer src="js/blog.js?v=2026.12.10.8"></script>
+  <script defer src="js/blog_detail.js?v=2026.12.10.8"></script>
   <script defer src="js/home_redesign.js?v=2026.11.28.1"></script>
   <script defer src="js/home_search.js?v=2026.12.09.1"></script>
   <script defer src="js/collegeMediaUpload.js?v=2026.11.28.2"></script>
@@ -16319,12 +14738,12 @@
     }
 
     /* Make EVERYTHING transparent to show body gradient */
-    section:not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
-    .page-section:not(#section-preference-maker):not(#section-colleges):not(#section-college-detail),
+    section:not(#section-colleges *):not(#section-college-detail *):not(#section-blog *):not(#section-blog-detail *):not(#home-smart-search-section *),
+    .page-section:not(#section-preference-maker):not(#section-colleges):not(#section-college-detail):not(#section-blog):not(#section-blog-detail),
     .main-content,
     #section-home,
     #app-root,
-    .container:not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
+    .container:not(#section-colleges *):not(#section-college-detail *):not(#section-blog *):not(#section-blog-detail *):not(#home-smart-search-section *),
     .hero,
     .premium-news-section,
     .services-section,
@@ -16335,28 +14754,28 @@
     .updates-section,
     .animated-feature-section,
     .wcu2-stats,
-    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background:#fff"],
-    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: #fff"],
-    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background:#ffffff"],
-    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: #ffffff"],
-    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: white"],
-    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background:white"],
-    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: #FAFAFA"],
-    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: #F9F9F9"],
-    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail) [style*="background: #FFF3D6"] {
+    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail):not(.route-blog):not(.route-blog-detail) [style*="background:#fff"],
+    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail):not(.route-blog):not(.route-blog-detail) [style*="background: #fff"],
+    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail):not(.route-blog):not(.route-blog-detail) [style*="background:#ffffff"],
+    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail):not(.route-blog):not(.route-blog-detail) [style*="background: #ffffff"],
+    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail):not(.route-blog):not(.route-blog-detail) [style*="background: white"],
+    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail):not(.route-blog):not(.route-blog-detail) [style*="background:white"],
+    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail):not(.route-blog):not(.route-blog-detail) [style*="background: #FAFAFA"],
+    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail):not(.route-blog):not(.route-blog-detail) [style*="background: #F9F9F9"],
+    body:not(.route-preference-maker):not(.route-colleges):not(.route-college-detail):not(.route-blog):not(.route-blog-detail) [style*="background: #FFF3D6"] {
       background: transparent !important;
       background-color: transparent !important;
     }
 
     /* Force text to be readable */
-    #app-root h1:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
-    #app-root h2:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
-    #app-root h3:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
-    #app-root h4:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
-    #app-root h5:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
-    #app-root h6:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
-    #app-root .section-title:not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
-    #app-root .hero-title:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
+    #app-root h1:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#section-blog *):not(#section-blog-detail *):not(#home-smart-search-section *),
+    #app-root h2:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#section-blog *):not(#section-blog-detail *):not(#home-smart-search-section *),
+    #app-root h3:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#section-blog *):not(#section-blog-detail *):not(#home-smart-search-section *),
+    #app-root h4:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#section-blog *):not(#section-blog-detail *):not(#home-smart-search-section *),
+    #app-root h5:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#section-blog *):not(#section-blog-detail *):not(#home-smart-search-section *),
+    #app-root h6:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#section-blog *):not(#section-blog-detail *):not(#home-smart-search-section *),
+    #app-root .section-title:not(#section-colleges *):not(#section-college-detail *):not(#section-blog *):not(#section-blog-detail *):not(#home-smart-search-section *),
+    #app-root .hero-title:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#section-blog *):not(#section-blog-detail *):not(#home-smart-search-section *),
     #app-root .card-title,
     #app-root .trust-title,
     #app-root .wcu2-heading,
@@ -16369,10 +14788,10 @@
     #app-root .rev-p-heading,
     #app-root .premium-news-title,
     #app-root .card-date,
-    #app-root p:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
-    #app-root span:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
-    #app-root li:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
-    #app-root a:not(.btn-book-counselling):not(.md-cta-btn):not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#home-smart-search-section *),
+    #app-root p:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#section-blog *):not(#section-blog-detail *):not(#home-smart-search-section *),
+    #app-root span:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#section-blog *):not(#section-blog-detail *):not(#home-smart-search-section *),
+    #app-root li:not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#section-blog *):not(#section-blog-detail *):not(#home-smart-search-section *),
+    #app-root a:not(.btn-book-counselling):not(.md-cta-btn):not(#section-preference-maker *):not(#section-colleges *):not(#section-college-detail *):not(#section-blog *):not(#section-blog-detail *):not(#home-smart-search-section *),
     #app-root .wcu2-feat-text h4,
     #app-root .wcu2-stat-txt h4 {
       color: #ffffff !important;

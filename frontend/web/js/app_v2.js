@@ -265,7 +265,8 @@ window.navigate = function (route, isPopState) {
     if (globalHeader) globalHeader.style.display = ''; // Make sure header is always shown
     if (route === 'preference-maker') {
         document.body.classList.add('route-preference-maker');
-        document.body.classList.remove('route-colleges', 'route-college-detail');
+        document.body.classList.remove('route-colleges', 'route-college-detail', 'route-blog-detail');
+        document.body.classList.remove('route-colleges', 'route-college-detail', 'route-blog', 'route-blog-detail');
         if (globalFooter) globalFooter.style.display = 'none';
         var pmEl = document.getElementById('section-preference-maker');
         if (pmEl) {
@@ -275,7 +276,8 @@ window.navigate = function (route, isPopState) {
             }
         }
     } else if (route === 'colleges') {
-        document.body.classList.remove('route-preference-maker', 'route-college-detail');
+        document.body.classList.remove('route-preference-maker', 'route-college-detail', 'route-blog-detail');
+        document.body.classList.remove('route-preference-maker', 'route-college-detail', 'route-blog', 'route-blog-detail');
         document.body.classList.add('route-colleges');
         if (globalFooter) globalFooter.style.display = '';
         var colDirEl = document.getElementById('section-colleges');
@@ -283,11 +285,22 @@ window.navigate = function (route, isPopState) {
             colDirEl.style.display = 'block';
         }
     } else if (route && route.startsWith('college/')) {
-        document.body.classList.remove('route-preference-maker', 'route-colleges');
+        document.body.classList.remove('route-preference-maker', 'route-colleges', 'route-blog-detail');
+        document.body.classList.remove('route-preference-maker', 'route-colleges', 'route-blog', 'route-blog-detail');
         document.body.classList.add('route-college-detail');
         if (globalFooter) globalFooter.style.display = '';
-    } else {
+    } else if (route === 'blog') {
+        document.body.classList.remove('route-preference-maker', 'route-colleges', 'route-college-detail', 'route-blog-detail');
+        document.body.classList.add('route-blog');
+        if (globalFooter) globalFooter.style.display = '';
+    } else if (route && route.startsWith('blog/')) {
         document.body.classList.remove('route-preference-maker', 'route-colleges', 'route-college-detail');
+        document.body.classList.remove('route-preference-maker', 'route-colleges', 'route-college-detail', 'route-blog');
+        document.body.classList.add('route-blog-detail');
+        if (globalFooter) globalFooter.style.display = '';
+    } else {
+        document.body.classList.remove('route-preference-maker', 'route-colleges', 'route-college-detail', 'route-blog-detail');
+        document.body.classList.remove('route-preference-maker', 'route-colleges', 'route-college-detail', 'route-blog', 'route-blog-detail');
         if (globalFooter) globalFooter.style.display = '';
     }
 
@@ -545,7 +558,7 @@ function bootApp() {
         var colSlug = currentPath.split('/')[1];
         window.navigate(colSlug ? ('college/' + colSlug) : 'colleges', true);
     } else {
-        window.navigate(rawHash.replace('#', '') || 'home');
+        window.navigate(rawHash.replace('#', '') || 'home', true);
     }
 
     // Additional setup
@@ -1771,7 +1784,7 @@ window.openMobileDrawer = function () {
         var closeBtn = drawer.querySelector('.mobile-close-btn');
         if (closeBtn) {
             setTimeout(function () {
-                try { closeBtn.focus({ preventScroll: true }); } catch (e) {}
+                try { closeBtn.focus({ preventScroll: true }); } catch (e) { }
             }, 60);
         }
     }
@@ -1787,7 +1800,7 @@ window.closeMobileDrawer = function (returnFocus) {
     document.documentElement.classList.remove('md-scroll-lock');
     document.body.classList.remove('md-scroll-lock');
     if (returnFocus && menuBtn) {
-        try { menuBtn.focus({ preventScroll: true }); } catch (e) {}
+        try { menuBtn.focus({ preventScroll: true }); } catch (e) { }
     }
 };
 
@@ -1800,7 +1813,7 @@ window.toggleMobileSubmenu = function (btn) {
     btn.setAttribute('aria-expanded', open ? 'true' : 'false');
     if (open && typeof sub.scrollIntoView === 'function') {
         setTimeout(function () {
-            try { sub.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) {}
+            try { sub.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } catch (e) { }
         }, 120);
     }
 };
