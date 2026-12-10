@@ -13621,6 +13621,10 @@
       document.addEventListener('DOMContentLoaded', function () {
         let allBlogData = [];
         const POSTS_PER_PAGE = 9;
+        let searchTerm = '';
+        let activeCategory = 'All';
+        let visibleCount = POSTS_PER_PAGE;
+
         try {
           const cached = sessionStorage.getItem('dc_blogs_cache');
           if (cached) {
@@ -13629,10 +13633,6 @@
             renderBlogs();
           }
         } catch (e) { }
-
-        let searchTerm = '';
-        let activeCategory = 'All';
-        let visibleCount = POSTS_PER_PAGE;
 
         async function waitForBlogSupabase(timeoutMs) {
           if (window.supabaseClient) return true;
@@ -13655,11 +13655,14 @@
         }
 
         async function fetchBlogs() {
+          const grid = document.getElementById('blogGrid2');
+          if (grid && (!allBlogData || allBlogData.length === 0)) {
+            grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:48px 20px;color:rgba(255,255,255,0.7);"><i class="fa-solid fa-circle-notch fa-spin fa-2x" style="color:#facc15;margin-bottom:12px;display:block;"></i>Loading articles...</div>';
+          }
           try {
             var ready = await waitForBlogSupabase(6000);
             if (!ready || !window.supabaseClient) {
-              console.error('Supabase client not initialized');
-              return;
+              throw new Error('Supabase client not initialized');
             }
             const { data, error } = await window.supabaseClient
               .from('blog_posts')
@@ -13832,9 +13835,9 @@
         fetchBlogs();
 
         const oldNav = window.navigate;
-        window.navigate = function (route) {
+        window.navigate = function (route, isPopState) {
           if (route === 'blog' && allBlogData.length === 0) fetchBlogs();
-          if (oldNav) oldNav(route);
+          if (oldNav) oldNav(route, isPopState);
         };
       });
     </script>
@@ -14622,7 +14625,6 @@
     <div class="bd-wrapper">
       <div class="bd-main">
         <a href="javascript:void(0)" onclick="window.navigate('blog')" class="bd-back">
-          ... [truncated for diff preview]
           <i class="fa-solid fa-arrow-left"></i> Back to Blog
         </a>
 
@@ -14800,17 +14802,19 @@
         });
 
         const oldNav = window.navigate;
-        window.navigate = async function (route) {
-          if (!route.startsWith('blog/')) {
-            if (oldNav) oldNav(route);
+        window.navigate = async function (route, isPopState) {
+          if (typeof route !== 'string' || !route.startsWith('blog/')) {
+            if (oldNav) oldNav(route, isPopState);
             return;
           }
           const extractedSlug = route.split('/')[1];
           if (!extractedSlug) {
-            if (oldNav) oldNav(route);
+            if (oldNav) oldNav(route, isPopState);
             return;
           }
           window.currentBlogSlug = extractedSlug;
+
+          if (oldNav) oldNav(route, isPopState);
 
           if (window.NProgress) {
             NProgress.configure({ showSpinner: false });
@@ -14820,6 +14824,8 @@
           if (route.startsWith('blog/') && window.currentBlogSlug) {
             const slug = window.currentBlogSlug;
             document.getElementById('blogDetailError').style.display = 'none';
+            document.getElementById('blogDetailContent').style.display = 'none';
+            document.getElementById('blogDetailLoading').style.display = 'block';
 
             let gTocItems = [];
             let gTocHtmlStr = '';
@@ -15099,14 +15105,15 @@
                   img.style.display = 'none';
                 }
 
-                if (oldNav) oldNav(route);
                 document.getElementById('blogDetailLoading').style.display = 'none';
                 document.getElementById('blogDetailContent').style.display = 'block';
               } catch (err) {
                 console.error("Fetch Error:", err);
-                if (oldNav) oldNav(route);
                 document.getElementById('blogDetailLoading').style.display = 'none';
+                document.getElementById('blogDetailContent').style.display = 'none';
                 document.getElementById('blogDetailError').style.display = 'block';
+                if (window.NProgress) NProgress.done();
+                return;
               }
 
 
@@ -15124,7 +15131,8 @@
                   all.forEach(p => {
                     if (p.slug !== slug && p.primary_keyword && p.primary_keyword.length > 4) {
                       try {
-                        const regex = new RegExp(`(?<!<[^>]*)\\b(${p.primary_keyword})\\b(?![^<]*>)`, 'i');
+                        const escapedPk = p.primary_keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                        const regex = new RegExp(`(?<!<[^>]*)\\b(${escapedPk})\\b(?![^<]*>)`, 'i');
                         if (contentHtml.match(regex)) {
                           contentHtml = contentHtml.replace(regex, `<a href="#blog/${p.slug}" style="color: #facc15; text-decoration: underline; font-weight: 500;">$1</a>`);
                         }
@@ -15248,11 +15256,12 @@
               const mobileTocContainer = document.getElementById('bd-toc-mobile-content');
               const mobileTocWrapper = document.getElementById('bd-toc-mobile');
 
-              if (mobileTocContainer) mobileTocContainer.innerHTML = gTocHtmlStr;
-              if (mobileTocWrapper) mobileTocWrapper.style.display = 'block';
-            } else {
-              if (mobileTocWrapper) mobileTocWrapper.style.display = 'none';
-            }
+              if (gTocItems && gTocItems.length > 0) {
+                if (mobileTocContainer) mobileTocContainer.innerHTML = gTocHtmlStr;
+                if (mobileTocWrapper) mobileTocWrapper.style.display = 'block';
+              } else {
+                if (mobileTocWrapper) mobileTocWrapper.style.display = 'none';
+              }
 
             setTimeout(() => {
               if (window.tocObserver) {
@@ -15320,8 +15329,8 @@
             }, 150);
 
           } catch (err) {
-            if (oldNav) oldNav(route);
             document.getElementById('blogDetailLoading').style.display = 'none';
+            document.getElementById('blogDetailContent').style.display = 'none';
             document.getElementById('blogDetailError').style.display = 'block';
           }
           if (window.NProgress) NProgress.done();
