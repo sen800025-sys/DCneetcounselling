@@ -30,6 +30,18 @@
       "destination": "/frontend/web/index.html"
     },
     {
+      "source": "/blog",
+      "destination": "/frontend/web/index.html"
+    },
+    {
+      "source": "/blog/(.*)",
+      "destination": "/frontend/web/index.html"
+    },
+    {
+      "source": "/(predictor|preference-maker|counselling|ebooks|about|contact|news|terms|privacy-policy|refund-policy|medical-pricing|ayush-pricing|veterinary-pricing|combo-pricing|medical-options)",
+      "destination": "/frontend/web/index.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/frontend/web/$1"
     }

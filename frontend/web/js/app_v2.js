@@ -253,6 +253,188 @@ window.addEventListener('load', function () {
 });
 // ──────────────────────────────────────────────────────────────────────────────
 
+// ─── Dynamic Route SEO Manager ────────────────────────────────────────────────
+(function () {
+    var SITE_ORIGIN = 'https://dcneetcounselling.com';
+    var DEFAULT_IMG = SITE_ORIGIN + '/assets/logo.webp';
+    var INDEX_ROBOTS = 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
+    var NOINDEX_ROBOTS = 'noindex, nofollow';
+
+    var ROUTE_SEO = {
+        'home': {
+            title: 'DC NEET Counselling - Expert Medical Admission Guidance, Predictor & College Info',
+            description: 'DC NEET Counselling helps students achieve their dream medical colleges through expert guidance, AIQ & state NEET rank prediction, preference list maker, college cutoffs, and personalized support.',
+            keywords: 'NEET counselling, MBBS admission India, NEET college predictor, NEET rank predictor, NEET preference list maker, MCC counselling, medical admission guidance',
+            canonical: SITE_ORIGIN + '/'
+        },
+        'predictor': {
+            title: 'NEET 2026 Rank & College Predictor | DC NEET Counselling',
+            description: 'Estimate your All India Rank (AIR) from your NEET score with inflation-adjusted predictions and explore government & private medical college admission chances.',
+            keywords: 'NEET rank predictor, NEET score vs rank 2026, NEET AIR predictor, MBBS college predictor',
+            canonical: SITE_ORIGIN + '/#predictor'
+        },
+        'preference-maker': {
+            title: 'NEET Preference List Maker - Free Choice Filling Tool | DC NEET Counselling',
+            description: 'Build, reorder, compare, and export your personalized NEET UG MBBS, BDS & AYUSH counselling preference list across AIQ and State Quota colleges.',
+            keywords: 'NEET preference list maker, MCC choice filling tool, NEET UG choice filling, medical college preference order',
+            canonical: SITE_ORIGIN + '/#preference-maker'
+        },
+        'colleges': {
+            title: 'Medical Colleges in India - Fees, Cutoffs & Seats | DC NEET Counselling',
+            description: 'Explore complete MBBS, BDS, AYUSH, and Veterinary medical college profiles in India with NEET closing ranks, fee structures, seat matrix, bond details, and campus reviews.',
+            keywords: 'medical colleges in India, MBBS college fees, NEET cutoff ranks, AIIMS colleges, government medical colleges',
+            canonical: SITE_ORIGIN + '/colleges'
+        },
+        'blog': {
+            title: 'NEET Counselling Blog, Cutoffs & Guides | DC NEET Counselling',
+            description: 'Read verified NEET UG counselling guides, MCC & state quota cutoff analyses, bond rules, fee breakdowns, and official exam updates.',
+            keywords: 'NEET counselling blog, MCC counselling guide, NEET cutoffs, MBBS admission news',
+            canonical: SITE_ORIGIN + '/blog'
+        },
+        'ebooks': {
+            title: 'NEET Counselling eBooks - State & AIQ Cutoff Guides | DC NEET Counselling',
+            description: 'Download comprehensive NEET UG counselling eBooks featuring college-wise cutoffs, fee structures, bond penalties, and seat matrix data.',
+            keywords: 'NEET counselling ebook, NEET cutoff PDF, MBBS fee structure book, state counselling guide',
+            canonical: SITE_ORIGIN + '/#ebooks'
+        },
+        'counselling': {
+            title: 'Book Personalized NEET Counselling Plans | DC NEET Counselling',
+            description: 'Choose expert 1-on-1 Medical, AYUSH, Veterinary, or Combo NEET counselling plans with dedicated mentors until final admission.',
+            keywords: 'book NEET counselling, MBBS admission mentor, AYUSH counselling service, veterinary counselling guidance',
+            canonical: SITE_ORIGIN + '/#counselling'
+        },
+        'medical-pricing': {
+            title: 'Medical (MBBS / BDS) Counselling Plans & Pricing | DC NEET Counselling',
+            description: 'Compare Basic, Gold, and Private MBBS/BDS counselling packages with 1-on-1 mentorship, choice filling support, and cutoff strategy.',
+            keywords: 'MBBS counselling fees, NEET counselling plans, private medical college admission guidance',
+            canonical: SITE_ORIGIN + '/#medical-pricing'
+        },
+        'ayush-pricing': {
+            title: 'AYUSH (BAMS / BHMS / BUMS) Counselling Plans | DC NEET Counselling',
+            description: 'Explore affordable AYUSH NEET counselling plans for BAMS, BHMS, and BUMS admissions across AACCC and state counselling rounds.',
+            keywords: 'AYUSH counselling plans, BAMS admission guidance, AACCC counselling',
+            canonical: SITE_ORIGIN + '/#ayush-pricing'
+        },
+        'veterinary-pricing': {
+            title: 'Veterinary (BVSc & AH) Counselling Plans | DC NEET Counselling',
+            description: 'Get expert guidance for VCI 15% AIQ and state veterinary counselling admissions for BVSc & AH seats across India.',
+            keywords: 'BVSc counselling, VCI counselling guidance, veterinary admission NEET',
+            canonical: SITE_ORIGIN + '/#veterinary-pricing'
+        },
+        'combo-pricing': {
+            title: 'Combo NEET Counselling Plans (Medical + AYUSH + Vet) | DC NEET Counselling',
+            description: 'All-in-one NEET counselling mentorship covering MBBS, BDS, BAMS, BHMS, and BVSc admissions across India.',
+            keywords: 'combo NEET counselling, MBBS BAMS BVSc counselling plan',
+            canonical: SITE_ORIGIN + '/#combo-pricing'
+        },
+        'medical-options': {
+            title: 'Medical Career Options After NEET | DC NEET Counselling',
+            description: 'Discover MBBS, BDS, BAMS, BHMS, BUMS, BVSc, and allied medical admission pathways after NEET.',
+            keywords: 'courses after NEET, medical options after NEET, MBBS alternatives',
+            canonical: SITE_ORIGIN + '/#medical-options'
+        },
+        'about': {
+            title: 'About Us - Meet Our NEET Counselling Experts | DC NEET Counselling',
+            description: 'Meet the founders and senior medical admission counsellors behind DC NEET Counselling helping thousands of NEET aspirants across India.',
+            keywords: 'about DC NEET Counselling, Dr Chetan Sen, NEET counselling team Kota',
+            canonical: SITE_ORIGIN + '/#about'
+        },
+        'contact': {
+            title: 'Contact Us - NEET Counselling Support | DC NEET Counselling',
+            description: 'Reach out to DC NEET Counselling in Kota, Rajasthan via phone, WhatsApp, or email for MBBS, BDS, AYUSH, and Veterinary admission queries.',
+            keywords: 'contact DC NEET Counselling, NEET counselling helpline, Kota NEET guidance',
+            canonical: SITE_ORIGIN + '/#contact'
+        },
+        'news': {
+            title: 'Latest NEET Counselling News & Official Alerts | DC NEET Counselling',
+            description: 'Stay updated with official NTA, NMC, MCC, and state NEET counselling schedules, notices, and seat matrix announcements.',
+            keywords: 'NEET counselling news, MCC updates, NTA NEET notifications, NMC news',
+            canonical: SITE_ORIGIN + '/#news'
+        },
+        'terms': {
+            title: 'Terms & Conditions | DC NEET Counselling',
+            description: 'Read the terms and conditions governing NEET counselling services and digital products at DC NEET Counselling.',
+            canonical: SITE_ORIGIN + '/#terms'
+        },
+        'privacy-policy': {
+            title: 'Privacy Policy | DC NEET Counselling',
+            description: 'Learn how DC NEET Counselling collects, protects, and uses student information responsibly.',
+            canonical: SITE_ORIGIN + '/#privacy-policy'
+        },
+        'refund-policy': {
+            title: 'Refund Policy | DC NEET Counselling',
+            description: 'Review the 7-day refund policy and eligibility guidelines for DC NEET Counselling services.',
+            canonical: SITE_ORIGIN + '/#refund-policy'
+        }
+    };
+
+    var NOINDEX_ROUTES = [
+        'login', 'forgot-password', 'dashboard', 'orders', 'wallet',
+        'cart', 'wishlist', 'profile/refer-earn', 'thank-you'
+    ];
+
+    function setHeadMeta(selector, attr, key, content) {
+        if (!document.head || content === undefined || content === null) return;
+        var el = document.head.querySelector(selector);
+        if (!el) {
+            el = document.createElement('meta');
+            el.setAttribute(attr, key);
+            document.head.appendChild(el);
+        }
+        el.setAttribute('content', content);
+    }
+
+    function setCanonical(url) {
+        if (!document.head || !url) return;
+        var link = document.head.querySelector('link[rel="canonical"]');
+        if (!link) {
+            link = document.createElement('link');
+            link.setAttribute('rel', 'canonical');
+            document.head.appendChild(link);
+        }
+        link.setAttribute('href', url);
+    }
+
+    window.updatePageSeo = function (route) {
+        var r = route || 'home';
+        if (r.startsWith('blog/') || r.startsWith('college/') || r.startsWith('news/')) {
+            setHeadMeta('meta[name="robots"]', 'name', 'robots', INDEX_ROBOTS);
+            return;
+        }
+
+        // Remove detail-page JSON-LD schemas when navigating away from detail pages
+        var blogSchema = document.getElementById('blog-schema');
+        if (blogSchema) blogSchema.remove();
+        var colSchema = document.getElementById('ci-structured-data');
+        if (colSchema) colSchema.remove();
+
+        var isNoIndex = NOINDEX_ROUTES.indexOf(r) !== -1;
+        setHeadMeta('meta[name="robots"]', 'name', 'robots', isNoIndex ? NOINDEX_ROBOTS : INDEX_ROBOTS);
+
+        var cfg = ROUTE_SEO[r] || ROUTE_SEO['home'];
+        var title = isNoIndex
+            ? (r.replace(/-/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); }) + ' | DC NEET Counselling')
+            : cfg.title;
+        var desc = cfg.description || ROUTE_SEO['home'].description;
+        var canon = cfg.canonical || (SITE_ORIGIN + '/');
+
+        document.title = title;
+        setHeadMeta('meta[name="description"]', 'name', 'description', desc);
+        if (cfg.keywords) {
+            setHeadMeta('meta[name="keywords"]', 'name', 'keywords', cfg.keywords);
+        }
+        setHeadMeta('meta[property="og:type"]', 'property', 'og:type', 'website');
+        setHeadMeta('meta[property="og:title"]', 'property', 'og:title', title);
+        setHeadMeta('meta[property="og:description"]', 'property', 'og:description', desc);
+        setHeadMeta('meta[property="og:url"]', 'property', 'og:url', canon);
+        setHeadMeta('meta[property="og:image"]', 'property', 'og:image', DEFAULT_IMG);
+        setHeadMeta('meta[name="twitter:title"]', 'name', 'twitter:title', title);
+        setHeadMeta('meta[name="twitter:description"]', 'name', 'twitter:description', desc);
+        setHeadMeta('meta[name="twitter:image"]', 'name', 'twitter:image', DEFAULT_IMG);
+        setCanonical(canon);
+    };
+})();
+
 // Enhance the stub navigation with animations and dynamic features
 var originalStub = window.navigate;
 window.navigate = function (route, isPopState) {
@@ -358,6 +540,11 @@ window.navigate = function (route, isPopState) {
     // Update active nav highlight for desktop + mobile
     window.setNavActive(route);
 
+    // Update page SEO metadata for current route
+    if (typeof window.updatePageSeo === 'function') {
+        window.updatePageSeo(route);
+    }
+
     // Re-run animations after section switch
     setTimeout(function () {
         if (typeof initAnimations === 'function') initAnimations();
@@ -398,7 +585,7 @@ function bootApp() {
             }
 
             // Ensure dashboard catches the loaded user session if we refreshed while on the dashboard
-            if (window.location.hash === '#dashboard') {
+            if (window.location.hash === '#dashboard' || window._currentNavRoute === 'dashboard') {
                 var dashEl = document.getElementById('section-dashboard');
                 if (dashEl && typeof renderDashboard === 'function') {
                     dashEl.style.display = 'block';
@@ -409,7 +596,7 @@ function bootApp() {
             }
 
             // Ensure preference maker catches the loaded user session
-            if (window.location.hash === '#preference-maker') {
+            if (window.location.hash === '#preference-maker' || window._currentNavRoute === 'preference-maker') {
                 if (typeof window.renderPreferenceMaker === 'function') {
                     window.renderPreferenceMaker();
                 }
@@ -557,6 +744,13 @@ function bootApp() {
     } else if (!rawHash && currentPath.startsWith('colleges/')) {
         var colSlug = currentPath.split('/')[1];
         window.navigate(colSlug ? ('college/' + colSlug) : 'colleges', true);
+    } else if (!rawHash && currentPath === 'blog') {
+        window.navigate('blog', true);
+    } else if (!rawHash && currentPath.startsWith('blog/')) {
+        var blogSlug = currentPath.slice('blog/'.length).split('?')[0].replace(/\/+$/, '');
+        window.navigate(blogSlug ? ('blog/' + blogSlug) : 'blog', true);
+    } else if (!rawHash && ['predictor', 'preference-maker', 'counselling', 'ebooks', 'about', 'contact', 'news', 'terms', 'privacy-policy', 'refund-policy', 'medical-pricing', 'ayush-pricing', 'veterinary-pricing', 'combo-pricing', 'medical-options'].indexOf(currentPath) !== -1) {
+        window.navigate(currentPath, true);
     } else {
         window.navigate(rawHash.replace('#', '') || 'home', true);
     }

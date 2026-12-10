@@ -14,9 +14,17 @@ $base_url = 'https://dcneetcounselling.com';
 $core_pages = [
     '/' => '1.0',
     '/colleges' => '0.9',
-    '/#blog' => '0.8',
-    '/#news' => '0.8',
-    '/#contact' => '0.5'
+    '/blog' => '0.9',
+    '/predictor' => '0.8',
+    '/preference-maker' => '0.8',
+    '/counselling' => '0.8',
+    '/ebooks' => '0.8',
+    '/news' => '0.7',
+    '/about' => '0.6',
+    '/contact' => '0.6',
+    '/terms' => '0.3',
+    '/privacy-policy' => '0.3',
+    '/refund-policy' => '0.3'
 ];
 
 foreach ($core_pages as $path => $priority) {
@@ -47,7 +55,7 @@ if ($response) {
                 $lastmod = substr($date_str, 0, 10);
                 
                 echo "  <url>\n";
-                echo "    <loc>{$base_url}/#blog/" . htmlspecialchars($blog['slug']) . "</loc>\n";
+                echo "    <loc>{$base_url}/blog/" . htmlspecialchars($blog['slug']) . "</loc>\n";
                 if ($lastmod) {
                     echo "    <lastmod>{$lastmod}</lastmod>\n";
                 }

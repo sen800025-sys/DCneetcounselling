@@ -3,9 +3,10 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Affiliate Dashboard | DC Neet Counselling</title>
-    <meta name="description" content="Manage your affiliate earnings, coupons, and referral links on the DC Neet Counselling Affiliate Dashboard.">
-    <link rel="icon" type="image/jpeg" href="../../../assets/logo.jpg" />
+    <title>Affiliate Dashboard | DC NEET Counselling</title>
+    <meta name="description" content="Manage your affiliate earnings, coupons, and referral links on the DC NEET Counselling Affiliate Dashboard.">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" type="image/webp" href="../../assets/logo.webp" />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -310,25 +311,57 @@
         }
 
         /* ── RESPONSIVE ── */
+        .mobile-nav-toggle {
+            display: none;
+            align-items: center;
+            justify-content: center;
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            border: 1px solid #e2e8f0;
+            background: #f8fafc;
+            color: #0f172a;
+            font-size: 16px;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .sidebar-backdrop {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.5);
+            z-index: 90;
+        }
+        .sidebar-backdrop.open { display: block; }
         @media (max-width: 768px) {
+            .mobile-nav-toggle { display: inline-flex; }
             .sidebar { transform: translateX(-100%); }
             .sidebar.open { transform: translateX(0); }
-            .main { margin-left: 0; }
+            .main { margin-left: 0; width: 100%; }
             .dashboard-container { padding: 20px 16px; }
             .dashboard-grid { grid-template-columns: 1fr 1fr; }
             .top-row { grid-template-columns: 1fr; }
-            .topbar { padding: 14px 16px; }
+            .topbar { padding: 14px 16px; gap: 10px; }
+            .topbar-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+            .topbar-left h2 { font-size: 16px; }
             .topbar-left p { display: none; }
+            .ref-box { flex-direction: column; align-items: stretch; }
+            .btn-copy { justify-content: center; }
         }
         @media (max-width: 480px) {
             .dashboard-grid { grid-template-columns: 1fr; }
+            .affiliate-badge { padding: 6px 10px; font-size: 11.5px; }
+            .panel { padding: 18px 16px; }
+            .table-header { padding: 14px 16px; flex-wrap: wrap; gap: 8px; }
         }
     </style>
 </head>
 <body>
 
+    <!-- ── SIDEBAR BACKDROP ── -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
     <!-- ── SIDEBAR ── -->
-    <aside class="sidebar">
+    <aside class="sidebar" id="affiliateSidebar">
         <div class="sidebar-logo">
             <div class="logo-icon"><i class="fas fa-graduation-cap"></i></div>
             <span>DC Neet<br>Affiliate</span>
@@ -352,8 +385,13 @@
         <!-- Top Bar -->
         <div class="topbar">
             <div class="topbar-left">
-                <h2>Affiliate Dashboard</h2>
-                <p>Welcome back! Here's your performance overview.</p>
+                <button type="button" class="mobile-nav-toggle" id="mobileSidebarToggle" aria-label="Toggle navigation menu">
+                    <i class="fas fa-bars"></i>
+                </button>
+                <div>
+                    <h2>Affiliate Dashboard</h2>
+                    <p>Welcome back! Here's your performance overview.</p>
+                </div>
             </div>
             <div class="topbar-right">
                 <div class="affiliate-badge">
@@ -624,6 +662,26 @@
         });
     </script>
 
+<!-- Mobile Sidebar Toggle Script -->
+<script>
+  (function () {
+    var toggleBtn = document.getElementById('mobileSidebarToggle');
+    var sidebar = document.getElementById('affiliateSidebar');
+    var backdrop = document.getElementById('sidebarBackdrop');
+    if (!toggleBtn || !sidebar || !backdrop) return;
+    function setSidebar(open) {
+      sidebar.classList.toggle('open', open);
+      backdrop.classList.toggle('open', open);
+    }
+    toggleBtn.addEventListener('click', function () {
+      setSidebar(!sidebar.classList.contains('open'));
+    });
+    backdrop.addEventListener('click', function () { setSidebar(false); });
+    sidebar.querySelectorAll('a').forEach(function (link) {
+      link.addEventListener('click', function () { setSidebar(false); });
+    });
+  })();
+</script>
 <!-- Floating WhatsApp Button -->
 <a href="https://wa.me/918000258339?text=Hello,%20I%20want%20to%20enquire%20about%20counselling" class="floating-whatsapp" target="_blank" rel="noopener noreferrer" aria-label="Chat with us on WhatsApp">
   <i class="fa-brands fa-whatsapp"></i>

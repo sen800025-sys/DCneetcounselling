@@ -175,12 +175,48 @@
 @media (max-width: 900px) {
     .dashboard-wrapper {
         flex-direction: column;
-        padding-top: 100px;
+        padding: 96px 16px 48px;
+        gap: 20px;
     }
     .dashboard-sidebar {
         width: 100%;
     }
     .dashboard-content {
-        padding: 30px 20px;
+        padding: 28px 20px;
+    }
+}
+
+@media (max-width: 480px) {
+    .dashboard-wrapper {
+        padding: 84px 12px 36px;
+        gap: 16px;
+    }
+    .dashboard-sidebar {
+        padding: 18px 14px;
+        border-radius: 18px;
+    }
+    .dashboard-content {
+        padding: 20px 14px;
+        border-radius: 18px;
+        gap: 20px;
+    }
+    .content-header h2 {
+        font-size: 1.45rem;
+    }
+    .sidebar-user-card {
+        padding: 14px;
+        gap: 12px;
+    }
+    .sidebar-avatar {
+        width: 48px;
+        height: 48px;
+        font-size: 20px;
+    }
+    .placeholder-section {
+        padding: 32px 16px;
+        border-radius: 16px;
+    }
+    .placeholder-icon {
+        font-size: 3.2rem;
     }
 }

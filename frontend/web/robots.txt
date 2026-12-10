@@ -1,4 +1,10 @@
 User-agent: *
 Allow: /
+Disallow: /payment/
+Disallow: /thank-you/
+Disallow: /success/
+Disallow: /reset-password/
+Disallow: /affiliate/dashboard/
 
+Sitemap: https://dcneetcounselling.com/sitemap.xml
 Sitemap: https://dcneetcounselling.com/sitemap.php
