@@ -558,7 +558,7 @@ function bootApp() {
         var colSlug = currentPath.split('/')[1];
         window.navigate(colSlug ? ('college/' + colSlug) : 'colleges', true);
     } else {
-        window.navigate(rawHash.replace('#', '') || 'home');
+        window.navigate(rawHash.replace('#', '') || 'home', true);
     }
 
     // Additional setup

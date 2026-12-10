@@ -45,7 +45,8 @@
   <link rel="preload" href="css/bundle.min.css?v=2026.11.28.7" as="style" />
 
   <!-- Google Fonts: Plus Jakarta Sans, Inter & Poppins with font-display:swap -->
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap"
     rel="stylesheet" />
 
   <!-- Critical Stylesheets (Bundled & Minified) -->
@@ -65,8 +66,12 @@
   </noscript>
   <link rel="stylesheet" href="css/preference_maker.css?v=2026.11.28.109" />
   <link rel="stylesheet" href="css/college_info.css?v=2026.12.09.2" />
+  <link rel="stylesheet" href="css/blog.css?v=2026.12.10.6" />
+  <link rel="stylesheet" href="css/blog_detail.css?v=2026.12.10.6" />
   <link rel="stylesheet" href="css/blog.css?v=2026.12.10.7" />
   <link rel="stylesheet" href="css/blog_detail.css?v=2026.12.10.7" />
+  <link rel="stylesheet" href="css/blog.css?v=2026.12.10.8" />
+  <link rel="stylesheet" href="css/blog_detail.css?v=2026.12.10.8" />
   <link rel="stylesheet" href="css/home_redesign.css?v=2026.11.28.1" />
   <link rel="stylesheet" href="css/home_search.css?v=2026.12.09.1" />
   <link rel="stylesheet" href="css/auth_page.css?v=2026.11.28.4" />
@@ -165,8 +170,30 @@
       ? 'https://rlqmdylbzapyepuwncwt.supabase.co/functions/v1'
       : 'https://rlqmdylbzapyepuwncwt.supabase.co/functions/v1';
 
+    window._routeScrollPositions = window._routeScrollPositions || {};
+    window._currentNavRoute = window._currentNavRoute || null;
+
     window.navigate = function (route, isPopState) {
+      route = route || "home";
       console.log("Navigating to:", route);
+      if (!isPopState && window._currentNavRoute && window._currentNavRoute !== route) {
+        window._routeScrollPositions[window._currentNavRoute] = window.scrollY || window.pageYOffset || 0;
+      }
+      // Close mobile drawer or blog WA popup if open during navigation/back
+      if (typeof window.closeMobileDrawer === "function") {
+        var mobDrawer = document.getElementById("mobileDrawer");
+        if (mobDrawer && mobDrawer.classList.contains("active")) {
+          window.closeMobileDrawer(false);
+        }
+      }
+      if (!route.startsWith("blog/")) {
+        var waOverlay = document.getElementById("wa-popup-overlay");
+        if (waOverlay && (waOverlay.classList.contains("show") || waOverlay.style.display === "flex")) {
+          waOverlay.classList.remove("show");
+          waOverlay.style.display = "none";
+          document.body.style.overflow = "";
+        }
+      }
       // Immediate UI update
       document.querySelectorAll(".page-section").forEach(function (s) {
         s.style.display = "none";
@@ -202,9 +229,18 @@
           document.body.classList.add("route-blog-detail");
         }
         if (!isPopState) {
-          window.history.pushState(null, null, "/#" + route);
+          var targetUrl = "/#" + route;
+          if (window.location.pathname + window.location.hash !== targetUrl) {
+            window.history.pushState(null, null, targetUrl);
+          }
         }
-        window.scrollTo(0, 0);
+        window._currentNavRoute = route;
+        if (isPopState && typeof window._routeScrollPositions[route] === "number") {
+          var savedY = window._routeScrollPositions[route];
+          requestAnimationFrame(function () { window.scrollTo(0, savedY); });
+        } else {
+          window.scrollTo(0, 0);
+        }
       }
       // Update active state in nav
       document.querySelectorAll(".nav-links a").forEach(function (link) {
@@ -566,14 +602,27 @@
     };
 
     // Routing Hash Alias for #dash -> #dashboard
+    // Routing Hash Alias for #dash -> #dashboard + mobile hashchange fallback
     (function handleRoutingAliases() {
       function checkHash() {
         if (window.location.hash === "#dash") {
           console.log("Redirecting old hash #dash to #dashboard");
           window.location.hash = "#dashboard";
+          return;
+        }
+        var h = window.location.hash.replace(/^#/, "");
+        if (h.indexOf("access_token=") !== -1 || h.indexOf("error=") !== -1) return;
+        var expectedRoute = h || (window.location.pathname.replace(/^\/|\/$/g, "") ? null : "home");
+        if (expectedRoute && window._currentNavRoute && expectedRoute !== window._currentNavRoute && typeof window.onpopstate === "function") {
+          window.onpopstate();
         }
       }
       window.addEventListener("hashchange", checkHash);
+      window.addEventListener("pageshow", function (ev) {
+        if (ev.persisted && typeof window.onpopstate === "function") {
+          window.onpopstate();
+        }
+      });
       checkHash();
     })();
   </script>
@@ -2375,8 +2424,15 @@
           }
 
           @keyframes ebFloatBook {
-            0%, 100% { transform: translateY(0px) rotateY(-12deg) rotateX(3deg); }
-            50% { transform: translateY(-8px) rotateY(-10deg) rotateX(4deg); }
+
+            0%,
+            100% {
+              transform: translateY(0px) rotateY(-12deg) rotateX(3deg);
+            }
+
+            50% {
+              transform: translateY(-8px) rotateY(-10deg) rotateX(4deg);
+            }
           }
 
           #app-root .eb-book-3d {
@@ -2418,13 +2474,11 @@
             bottom: 8px;
             width: 10px;
             border-radius: 0 4px 4px 0;
-            background: repeating-linear-gradient(
-              90deg,
-              #e2e8f0 0px,
-              #e2e8f0 1px,
-              #cbd5e1 1px,
-              #cbd5e1 2px
-            );
+            background: repeating-linear-gradient(90deg,
+                #e2e8f0 0px,
+                #e2e8f0 1px,
+                #cbd5e1 1px,
+                #cbd5e1 2px);
             transform: rotateY(70deg);
             transform-origin: left center;
             box-shadow: inset -2px 0 4px rgba(0, 0, 0, 0.25);
@@ -2759,9 +2813,18 @@
             background: rgba(255, 255, 255, 0.05) !important;
           }
 
-          #app-root .eb-bento-wide { grid-column: span 7; grid-row: span 2; }
-          #app-root .eb-bento-tall { grid-column: span 5; }
-          #app-root .eb-bento-third { grid-column: span 4; }
+          #app-root .eb-bento-wide {
+            grid-column: span 7;
+            grid-row: span 2;
+          }
+
+          #app-root .eb-bento-tall {
+            grid-column: span 5;
+          }
+
+          #app-root .eb-bento-third {
+            grid-column: span 4;
+          }
 
           #app-root .eb-bento-icon {
             width: 40px;
@@ -2921,12 +2984,22 @@
               padding: 28px 22px;
             }
 
-            #app-root .eb-bento-wide { grid-column: span 12; grid-row: auto; }
-            #app-root .eb-bento-tall { grid-column: span 6; }
-            #app-root .eb-bento-third { grid-column: span 6; }
+            #app-root .eb-bento-wide {
+              grid-column: span 12;
+              grid-row: auto;
+            }
+
+            #app-root .eb-bento-tall {
+              grid-column: span 6;
+            }
+
+            #app-root .eb-bento-third {
+              grid-column: span 6;
+            }
           }
 
           @media (max-width: 640px) {
+
             #app-root #ebook-section,
             #app-root #ebook-section * {
               box-sizing: border-box;
@@ -3119,11 +3192,13 @@
               animation: none !important;
               transform: none !important;
             }
+
             #app-root .eb-bento-card {
               opacity: 1 !important;
               transform: none !important;
               transition: none !important;
             }
+
             #app-root .eb-viz-fill {
               transition: none !important;
             }
@@ -3186,11 +3261,13 @@
                   <div class="eb-book-center">
                     <span class="eb-book-course-tag" id="ebCoverCategory">MEDICAL • MBBS</span>
                     <h3 class="eb-book-title" id="ebCoverTitle">MBBS Counselling eBook</h3>
-                    <p class="eb-book-sub" id="ebCoverSub">3-Year Cutoffs, Seat Matrix, Fees &amp; Preference Strategy</p>
+                    <p class="eb-book-sub" id="ebCoverSub">3-Year Cutoffs, Seat Matrix, Fees &amp; Preference Strategy
+                    </p>
                   </div>
 
                   <div class="eb-book-footer">
-                    <div class="eb-book-scope" id="ebCoverScope">All India Quota &amp; State<br>Govt • Deemed • Private</div>
+                    <div class="eb-book-scope" id="ebCoverScope">All India Quota &amp; State<br>Govt • Deemed • Private
+                    </div>
                     <div class="eb-book-icon-badge" id="ebCoverIcon">
                       <i class="fa-solid fa-user-md"></i>
                     </div>
@@ -3203,7 +3280,8 @@
             <!-- Right: Dynamic Course Details -->
             <div class="eb-course-panel">
               <div class="eb-course-tabs" role="tablist" aria-label="Select NEET Course Guide">
-                <button type="button" class="eb-course-tab is-active" role="tab" aria-selected="true" data-eb-course="mbbs">
+                <button type="button" class="eb-course-tab is-active" role="tab" aria-selected="true"
+                  data-eb-course="mbbs">
                   <i class="fa-solid fa-user-md"></i><span>MBBS</span>
                 </button>
                 <button type="button" class="eb-course-tab" role="tab" aria-selected="false" data-eb-course="bds">
@@ -3221,7 +3299,8 @@
                 <div>
                   <h3 class="eb-course-heading" id="ebPanelTitle">Medical (MBBS) Counselling eBook</h3>
                   <p class="eb-course-desc" id="ebPanelDesc">
-                    Comprehensive All India &amp; State Quota MBBS admission eBook covering 3-year cutoffs, fee structures, bond rules, and preference lists.
+                    Comprehensive All India &amp; State Quota MBBS admission eBook covering 3-year cutoffs, fee
+                    structures, bond rules, and preference lists.
                   </p>
                 </div>
                 <div class="eb-price-box">
@@ -3255,7 +3334,8 @@
               <div class="eb-bento-icon"><i class="fa-solid fa-chart-column"></i></div>
               <h3 class="eb-bento-title">Category-Wise &amp; Round-Wise Cutoff Analysis</h3>
               <p class="eb-bento-desc">
-                Benchmark your rank against verified MCC &amp; State Quota closing ranks across UR, OBC, EWS, SC, and ST categories before locking choices.
+                Benchmark your rank against verified MCC &amp; State Quota closing ranks across UR, OBC, EWS, SC, and ST
+                categories before locking choices.
               </p>
 
               <div class="eb-viz-box">
@@ -3273,27 +3353,37 @@
                 <div class="eb-viz-bars" id="ebVizBars">
                   <div class="eb-viz-row">
                     <span class="eb-viz-cat">General (Open)</span>
-                    <div class="eb-viz-track"><div class="eb-viz-fill" style="width: 12%;"></div></div>
+                    <div class="eb-viz-track">
+                      <div class="eb-viz-fill" style="width: 12%;"></div>
+                    </div>
                     <span class="eb-viz-rank">Rank 52</span>
                   </div>
                   <div class="eb-viz-row">
                     <span class="eb-viz-cat">OBC</span>
-                    <div class="eb-viz-track"><div class="eb-viz-fill" style="width: 24%;"></div></div>
+                    <div class="eb-viz-track">
+                      <div class="eb-viz-fill" style="width: 24%;"></div>
+                    </div>
                     <span class="eb-viz-rank">Rank 192</span>
                   </div>
                   <div class="eb-viz-row">
                     <span class="eb-viz-cat">EWS</span>
-                    <div class="eb-viz-track"><div class="eb-viz-fill" style="width: 34%;"></div></div>
+                    <div class="eb-viz-track">
+                      <div class="eb-viz-fill" style="width: 34%;"></div>
+                    </div>
                     <span class="eb-viz-rank">Rank 292</span>
                   </div>
                   <div class="eb-viz-row">
                     <span class="eb-viz-cat">SC</span>
-                    <div class="eb-viz-track"><div class="eb-viz-fill" style="width: 78%;"></div></div>
+                    <div class="eb-viz-track">
+                      <div class="eb-viz-fill" style="width: 78%;"></div>
+                    </div>
                     <span class="eb-viz-rank">Rank 793</span>
                   </div>
                   <div class="eb-viz-row">
                     <span class="eb-viz-cat">ST</span>
-                    <div class="eb-viz-track"><div class="eb-viz-fill" style="width: 96%;"></div></div>
+                    <div class="eb-viz-track">
+                      <div class="eb-viz-fill" style="width: 96%;"></div>
+                    </div>
                     <span class="eb-viz-rank">Rank 987</span>
                   </div>
                 </div>
@@ -3310,7 +3400,8 @@
               <div class="eb-bento-icon"><i class="fa-solid fa-chart-line"></i></div>
               <h3 class="eb-bento-title">3-Year Cutoff Trend Analysis</h3>
               <p class="eb-bento-desc">
-                Compare historical closing rank shifts across three consecutive counselling cycles to identify safe, target, and reach colleges with realistic clarity.
+                Compare historical closing rank shifts across three consecutive counselling cycles to identify safe,
+                target, and reach colleges with realistic clarity.
               </p>
             </div>
 
@@ -3319,7 +3410,8 @@
               <div class="eb-bento-icon"><i class="fa-solid fa-building-columns"></i></div>
               <h3 class="eb-bento-title">Complete College Directory</h3>
               <p class="eb-bento-desc">
-                Structured state-wise and All India directory covering Government, Deemed, and Private institutions with quota eligibility and counselling authority details.
+                Structured state-wise and All India directory covering Government, Deemed, and Private institutions with
+                quota eligibility and counselling authority details.
               </p>
             </div>
 
@@ -3328,7 +3420,8 @@
               <div class="eb-bento-icon"><i class="fa-solid fa-indian-rupee-sign"></i></div>
               <h3 class="eb-bento-title">Detailed Fee Structure</h3>
               <p class="eb-bento-desc">
-                Transparent breakdown of tuition fees, hostel charges, and service bond commitments across government and private colleges.
+                Transparent breakdown of tuition fees, hostel charges, and service bond commitments across government
+                and private colleges.
               </p>
             </div>
 
@@ -3337,7 +3430,8 @@
               <div class="eb-bento-icon"><i class="fa-solid fa-table-cells"></i></div>
               <h3 class="eb-bento-title">Seat Matrix &amp; Reservations</h3>
               <p class="eb-bento-desc">
-                Clear quota distribution across AIQ, State Quota, EWS, OBC, SC, ST, and PwD seats to plan accurate preference lists.
+                Clear quota distribution across AIQ, State Quota, EWS, OBC, SC, ST, and PwD seats to plan accurate
+                preference lists.
               </p>
             </div>
 
@@ -3346,7 +3440,8 @@
               <div class="eb-bento-icon"><i class="fa-solid fa-list-check"></i></div>
               <h3 class="eb-bento-title">Course &amp; Round-Wise Insights</h3>
               <p class="eb-bento-desc">
-                Course-specific counselling rules, Round 1 to Stray Vacancy progression, and ready-to-use preference-order frameworks.
+                Course-specific counselling rules, Round 1 to Stray Vacancy progression, and ready-to-use
+                preference-order frameworks.
               </p>
             </div>
           </div>
@@ -11470,6 +11565,7 @@
   <script defer src="js/supabase-config.js?v=2026.05.11.1"></script>
   <script defer src="js/supabaseClient.js?v=2026.05.15.patch3"></script>
   <script defer src="js/app_v2.js?v=2026.11.28.7"></script>
+  <script defer src="js/app_v2.js?v=2026.12.10.8"></script>
   <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script defer
     src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.6.0/jspdf.plugin.autotable.min.js"></script>
@@ -12596,29 +12692,16 @@
         return;
       }
 
-      var { data } = await window.supabaseClient.from('wishlist').select('ebook_id, created_at').eq('user_id', window._authUser.id).order('created_at', { ascending: false });
-
-      if (!data || data.length === 0) {
-        grid.innerHTML = '';
-        empty.style.display = 'block';
-        return;
-      }
-
-      empty.style.display = 'none';
-      var cardsHTML = '';
-      data.forEach(function (item) {
-        var meta = EBOOK_META[item.ebook_id];
-        if (!meta) return;
-        cardsHTML += '<div style="background:#ffffff; border-radius:14px; padding:12px; box-shadow:0 4px 12px rgba(0,0,0,0.06); display:flex; flex-direction:column; align-items:center; text-align:center; position:relative;">' +
-          '<button onclick="removeFromWishlist(this, \'' + item.ebook_id + '\')" style="position:absolute; top:12px; right:12px; background:transparent; border:none; width:auto; height:auto; color:#ef4444; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;"><i class="fas fa-heart"></i></button>' +
-          '<div style="width:50px; height:50px; border-radius:10px; background:#f1f5f9; display:flex; align-items:center; justify-content:center; font-size:26px; margin-bottom:12px; color:' + meta.color + ';"><i class="fas ' + meta.icon + '"></i></div>' +
-          '<h3 style="font-size:15px; font-weight:600; color:#0f172a; margin:0 0 4px;">' + meta.title + '</h3>' +
-          '<p style="font-size:12px; color:#64748b; margin:0 0 8px;">' + meta.courses + '</p>' +
-          '<div style="font-size:11px; font-weight:500; color:#16a34a; margin:0 0 14px; display:flex; align-items:center; gap:4px;"><i class="fas fa-tag"></i> &#8377;' + meta.price + '</div>' +
-          '<button onclick="openEbookPurchaseModal(\'' + meta.course + '\', \'' + meta.quota + '\', ' + meta.price + ', \'' + meta.title + ' eBooks\')" style="width:100%; padding:8px; border-radius:8px; font-weight:600; font-size:13px; border:none; color:#ffffff; background:#2563eb; cursor:pointer;">Buy Now</button>' +
-          '</div>';
-      });
-      grid.innerHTML = cardsHTML;
+...[truncated for diff preview]
+      '<button onclick="removeFromWishlist(this, \'' + item.ebook_id + '\')" style="position:absolute; top:12px; right:12px; background:transparent; border:none; width:auto; height:auto; color:#ef4444; font-size:16px; cursor:pointer; display:flex; align-items:center; justify-content:center;"><i class="fas fa-heart"></i></button>' +
+        '<div style="width:50px; height:50px; border-radius:10px; background:#f1f5f9; display:flex; align-items:center; justify-content:center; font-size:26px; margin-bottom:12px; color:' + meta.color + ';"><i class="fas ' + meta.icon + '"></i></div>' +
+        '<h3 style="font-size:15px; font-weight:600; color:#0f172a; margin:0 0 4px;">' + meta.title + '</h3>' +
+        '<p style="font-size:12px; color:#64748b; margin:0 0 8px;">' + meta.courses + '</p>' +
+        '<div style="font-size:11px; font-weight:500; color:#16a34a; margin:0 0 14px; display:flex; align-items:center; gap:4px;"><i class="fas fa-tag"></i> &#8377;' + meta.price + '</div>' +
+        '<button onclick="openEbookPurchaseModal(\'' + meta.course + '\', \'' + meta.quota + '\', ' + meta.price + ', \'' + meta.title + ' eBooks\')" style="width:100%; padding:8px; border-radius:8px; font-weight:600; font-size:13px; border:none; color:#ffffff; background:#2563eb; cursor:pointer;">Buy Now</button>' +
+        '</div>';
+    });
+    grid.innerHTML = cardsHTML;
     };
 
     window.removeFromWishlist = async function (btn, ebookId) {
@@ -13343,7 +13426,8 @@
             <span>DC NEET Counselling Knowledge Hub</span>
           </div>
           <h1 class="blog-hero-title">Insights &amp; <span class="blog-hero-accent">Counselling Guides</span></h1>
-          <p class="blog-hero-sub">Official NEET counselling schedules, state quota domicile rules, cutoff analysis, and choice-filling strategies.</p>
+          <p class="blog-hero-sub">Official NEET counselling schedules, state quota domicile rules, cutoff analysis, and
+            choice-filling strategies.</p>
         </div>
         <div class="blog-hero-stat">
           <i class="fa-regular fa-newspaper" aria-hidden="true"></i>
@@ -13358,8 +13442,10 @@
       <div class="blog-toolbar">
         <div class="blog-search-box">
           <i class="fa-solid fa-magnifying-glass blog-search-icon" aria-hidden="true"></i>
-          <input type="search" id="blogSearchInput2" class="blog-search-input" placeholder="Search guides, cutoffs, colleges, or documents..." aria-label="Search blog articles" />
-          <button type="button" id="blogSearchClear" class="blog-search-clear" aria-label="Clear search">&times;</button>
+          <input type="search" id="blogSearchInput2" class="blog-search-input"
+            placeholder="Search guides, cutoffs, colleges, or documents..." aria-label="Search blog articles" />
+          <button type="button" id="blogSearchClear" class="blog-search-clear"
+            aria-label="Clear search">&times;</button>
         </div>
         <div class="blog-filter-pills" role="group" aria-label="Filter articles by topic">
           <button type="button" class="filter-btn active" data-cat="All">All</button>
@@ -13373,10 +13459,12 @@
       <div id="blogGrid2" class="blog-grid"></div>
 
       <div id="blogEmptyState2" class="blog-empty" style="display: none;">
-        <i class="fa-solid fa-folder-open" style="font-size:40px;margin-bottom:14px;color:#6E6884;" aria-hidden="true"></i>
+        <i class="fa-solid fa-folder-open" style="font-size:40px;margin-bottom:14px;color:#6E6884;"
+          aria-hidden="true"></i>
         <h3>No matching articles found</h3>
         <p>Try a different keyword or switch back to all counselling topics.</p>
-        <button type="button" id="blogResetFiltersBtn" class="blog-load-more" style="margin-top:0;">Show All Articles</button>
+        <button type="button" id="blogResetFiltersBtn" class="blog-load-more" style="margin-top:0;">Show All
+          Articles</button>
       </div>
 
       <button type="button" id="blogLoadMore" class="blog-load-more" style="display: none;">Load More Articles</button>
@@ -13461,7 +13549,8 @@
                 </div>
 
                 <div class="bd-meta-actions">
-                  <button type="button" id="bdBookmarkBtn" class="bd-action-btn" aria-pressed="false" title="Bookmark this article">
+                  <button type="button" id="bdBookmarkBtn" class="bd-action-btn" aria-pressed="false"
+                    title="Bookmark this article">
                     <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
                     <span class="bd-bookmark-label">Save</span>
                   </button>
@@ -13475,12 +13564,14 @@
 
             <!-- Featured Image Frame -->
             <figure id="bd-cover-frame" class="bd-cover-frame" style="display: none; margin-left: 0; margin-right: 0;">
-              <img id="bd-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="" class="bd-cover" />
+              <img id="bd-image" src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
+                alt="" class="bd-cover" />
             </figure>
 
             <!-- Mobile & Tablet Expandable TOC -->
             <div id="bd-toc-mobile" class="bd-toc-mobile" style="display: none;">
-              <button type="button" class="bd-toc-mobile-toggle" aria-expanded="false" aria-controls="bd-toc-mobile-content">
+              <button type="button" class="bd-toc-mobile-toggle" aria-expanded="false"
+                aria-controls="bd-toc-mobile-content">
                 <span class="bd-toc-mobile-label">
                   <i class="fa-solid fa-list-ul" aria-hidden="true"></i>
                   <span>Table of Contents</span>
@@ -13499,12 +13590,22 @@
               <div class="bd-share-bar">
                 <div class="bd-share-left">
                   <span class="bd-share-label">Share this guide:</span>
-                  <button type="button" class="bd-share-btn bd-share-whatsapp" id="bdShareWA" aria-label="Share on WhatsApp" title="Share on WhatsApp"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></button>
-                  <button type="button" class="bd-share-btn bd-share-twitter" id="bdShareTW" aria-label="Share on X" title="Share on X"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i></button>
-                  <button type="button" class="bd-share-btn bd-share-facebook" id="bdShareFB" aria-label="Share on Facebook" title="Share on Facebook"><i class="fa-brands fa-facebook-f" aria-hidden="true"></i></button>
-                  <button type="button" class="bd-share-btn bd-share-linkedin" id="bdShareLI" aria-label="Share on LinkedIn" title="Share on LinkedIn"><i class="fa-brands fa-linkedin-in" aria-hidden="true"></i></button>
-                  <button type="button" class="bd-share-btn bd-share-reddit" id="bdShareReddit" aria-label="Share on Reddit" title="Share on Reddit"><i class="fa-brands fa-reddit-alien" aria-hidden="true"></i></button>
-                  <button type="button" class="bd-share-btn" id="bdShareCopy" aria-label="Copy article link" title="Copy Link"><i class="fa-solid fa-link" aria-hidden="true"></i></button>
+                  <button type="button" class="bd-share-btn bd-share-whatsapp" id="bdShareWA"
+                    aria-label="Share on WhatsApp" title="Share on WhatsApp"><i class="fa-brands fa-whatsapp"
+                      aria-hidden="true"></i></button>
+                  <button type="button" class="bd-share-btn bd-share-twitter" id="bdShareTW" aria-label="Share on X"
+                    title="Share on X"><i class="fa-brands fa-x-twitter" aria-hidden="true"></i></button>
+                  <button type="button" class="bd-share-btn bd-share-facebook" id="bdShareFB"
+                    aria-label="Share on Facebook" title="Share on Facebook"><i class="fa-brands fa-facebook-f"
+                      aria-hidden="true"></i></button>
+                  <button type="button" class="bd-share-btn bd-share-linkedin" id="bdShareLI"
+                    aria-label="Share on LinkedIn" title="Share on LinkedIn"><i class="fa-brands fa-linkedin-in"
+                      aria-hidden="true"></i></button>
+                  <button type="button" class="bd-share-btn bd-share-reddit" id="bdShareReddit"
+                    aria-label="Share on Reddit" title="Share on Reddit"><i class="fa-brands fa-reddit-alien"
+                      aria-hidden="true"></i></button>
+                  <button type="button" class="bd-share-btn" id="bdShareCopy" aria-label="Copy article link"
+                    title="Copy Link"><i class="fa-solid fa-link" aria-hidden="true"></i></button>
                 </div>
                 <button type="button" id="bdFooterBookmarkBtn" class="bd-action-btn" aria-pressed="false">
                   <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
@@ -13517,13 +13618,16 @@
                 <div class="bd-community-copy">
                   <div class="bd-community-kicker">Stay Updated</div>
                   <h3 class="bd-community-title">Never Miss a NEET Counselling Deadline</h3>
-                  <p class="bd-community-desc">Join thousands of NEET aspirants getting daily round notifications and cutoff PDFs.</p>
+                  <p class="bd-community-desc">Join thousands of NEET aspirants getting daily round notifications and
+                    cutoff PDFs.</p>
                 </div>
                 <div class="bd-community-actions">
-                  <a href="https://chat.whatsapp.com/C6FfV9MqTHd8mU0CliYW2T?s=cl&p=a&ilr=4" target="_blank" rel="noopener noreferrer" class="bd-community-btn bd-community-btn--wa">
+                  <a href="https://chat.whatsapp.com/C6FfV9MqTHd8mU0CliYW2T?s=cl&p=a&ilr=4" target="_blank"
+                    rel="noopener noreferrer" class="bd-community-btn bd-community-btn--wa">
                     <i class="fa-brands fa-whatsapp" aria-hidden="true"></i> WhatsApp Group
                   </a>
-                  <a href="https://t.me/DCNEETCOUNSELLING2025" target="_blank" rel="noopener noreferrer" class="bd-community-btn bd-community-btn--tg">
+                  <a href="https://t.me/DCNEETCOUNSELLING2025" target="_blank" rel="noopener noreferrer"
+                    class="bd-community-btn bd-community-btn--tg">
                     <i class="fa-brands fa-telegram" aria-hidden="true"></i> Telegram Channel
                   </a>
                 </div>
@@ -13534,16 +13638,20 @@
                 <div class="bd-footer-cta-copy">
                   <span class="bd-footer-cta-kicker">DC NEET Counselling Support</span>
                   <h3 class="bd-footer-cta-title">Need Help Securing the Right Medical Seat?</h3>
-                  <p class="bd-footer-cta-desc">Work with experienced counsellors for personalized AIQ &amp; State Quota preference lists.</p>
+                  <p class="bd-footer-cta-desc">Work with experienced counsellors for personalized AIQ &amp; State Quota
+                    preference lists.</p>
                 </div>
                 <div class="bd-footer-cta-actions">
-                  <a href="#counselling" onclick="event.preventDefault(); window.navigate('counselling');" class="bd-btn-primary">Start Counselling &rarr;</a>
-                  <a href="#predictor" onclick="event.preventDefault(); window.navigate('predictor');" class="bd-footer-cta-secondary">Try Predictor</a>
+                  <a href="#counselling" onclick="event.preventDefault(); window.navigate('counselling');"
+                    class="bd-btn-primary">Start Counselling &rarr;</a>
+                  <a href="#predictor" onclick="event.preventDefault(); window.navigate('predictor');"
+                    class="bd-footer-cta-secondary">Try Predictor</a>
                 </div>
               </div>
 
               <!-- Related Articles -->
-              <section class="bd-related-section" id="bdRelatedSection" style="display: none;" aria-label="Related Articles">
+              <section class="bd-related-section" id="bdRelatedSection" style="display: none;"
+                aria-label="Related Articles">
                 <h2 class="bd-related-title">Related Articles</h2>
                 <div class="bd-related-grid" id="bdRelatedGrid"></div>
               </section>
@@ -13554,8 +13662,10 @@
           <div id="blogDetailError" class="bd-error-card" style="display: none;">
             <div class="bd-error-icon"><i class="fa-solid fa-circle-exclamation" aria-hidden="true"></i></div>
             <h2 class="bd-error-title">Article not found</h2>
-            <p class="bd-error-desc">The article you are looking for does not exist, may have been moved, or failed to load.</p>
-            <a href="#blog" onclick="event.preventDefault(); window.navigate('blog');" class="bd-btn-primary">Browse All Articles</a>
+            <p class="bd-error-desc">The article you are looking for does not exist, may have been moved, or failed to
+              load.</p>
+            <a href="#blog" onclick="event.preventDefault(); window.navigate('blog');" class="bd-btn-primary">Browse All
+              Articles</a>
           </div>
         </main>
 
@@ -13565,15 +13675,18 @@
           <div class="bd-side-card bd-side-card--brand">
             <span id="bdSideBrandKicker" class="bd-side-kicker">1-to-1 Expert Mentorship</span>
             <h2 id="bdSideBrandTitle" class="bd-side-title">Personal Guidance for NEET Counselling</h2>
-            <p id="bdSideBrandDesc" class="bd-side-sub">Avoid choice-filling mistakes with personalized mentor review for AIQ &amp; State rounds.</p>
-            <button type="button" id="bdSideBrandBtn" class="bd-btn-primary bd-side-cta-full" onclick="window.navigate('counselling')">Book Personal Counselling &rarr;</button>
+            <p id="bdSideBrandDesc" class="bd-side-sub">Avoid choice-filling mistakes with personalized mentor review
+              for AIQ &amp; State rounds.</p>
+            <button type="button" id="bdSideBrandBtn" class="bd-btn-primary bd-side-cta-full"
+              onclick="window.navigate('counselling')">Book Personal Counselling &rarr;</button>
           </div>
 
           <!-- Platform Counselling Tools -->
           <div class="bd-side-card">
             <h2 class="bd-side-title" style="margin-bottom: 12px;">Counselling Tools</h2>
             <div class="bd-tools-list">
-              <a href="#predictor" data-tool="predictor" class="bd-tool-link" onclick="event.preventDefault(); window.navigate('predictor');">
+              <a href="#predictor" data-tool="predictor" class="bd-tool-link"
+                onclick="event.preventDefault(); window.navigate('predictor');">
                 <span class="bd-tool-icon"><i class="fa-solid fa-chart-line" aria-hidden="true"></i></span>
                 <span class="bd-tool-text">
                   <span class="bd-tool-name">College Predictor</span>
@@ -13581,7 +13694,8 @@
                 </span>
                 <i class="fa-solid fa-chevron-right bd-tool-arrow" aria-hidden="true"></i>
               </a>
-              <a href="#preference-maker" data-tool="preference-maker" class="bd-tool-link" onclick="event.preventDefault(); window.navigate('preference-maker');">
+              <a href="#preference-maker" data-tool="preference-maker" class="bd-tool-link"
+                onclick="event.preventDefault(); window.navigate('preference-maker');">
                 <span class="bd-tool-icon"><i class="fa-solid fa-list-check" aria-hidden="true"></i></span>
                 <span class="bd-tool-text">
                   <span class="bd-tool-name">Preference Maker</span>
@@ -13589,7 +13703,8 @@
                 </span>
                 <i class="fa-solid fa-chevron-right bd-tool-arrow" aria-hidden="true"></i>
               </a>
-              <a href="#colleges" data-tool="colleges" class="bd-tool-link" onclick="event.preventDefault(); window.navigate('colleges');">
+              <a href="#colleges" data-tool="colleges" class="bd-tool-link"
+                onclick="event.preventDefault(); window.navigate('colleges');">
                 <span class="bd-tool-icon"><i class="fa-solid fa-building-columns" aria-hidden="true"></i></span>
                 <span class="bd-tool-text">
                   <span class="bd-tool-name">College Information</span>
@@ -13597,7 +13712,8 @@
                 </span>
                 <i class="fa-solid fa-chevron-right bd-tool-arrow" aria-hidden="true"></i>
               </a>
-              <a href="#ebooks" data-tool="ebooks" class="bd-tool-link" onclick="event.preventDefault(); window.navigate('ebooks');">
+              <a href="#ebooks" data-tool="ebooks" class="bd-tool-link"
+                onclick="event.preventDefault(); window.navigate('ebooks');">
                 <span class="bd-tool-icon"><i class="fa-solid fa-book-open" aria-hidden="true"></i></span>
                 <span class="bd-tool-text">
                   <span class="bd-tool-name">Counselling eBooks</span>
@@ -13605,7 +13721,8 @@
                 </span>
                 <i class="fa-solid fa-chevron-right bd-tool-arrow" aria-hidden="true"></i>
               </a>
-              <a href="https://wa.me/918000258339?text=Hello,%20I%20want%20to%20enquire%20about%20counselling" target="_blank" rel="noopener noreferrer" data-tool="counselling" class="bd-tool-link">
+              <a href="https://wa.me/918000258339?text=Hello,%20I%20want%20to%20enquire%20about%20counselling"
+                target="_blank" rel="noopener noreferrer" data-tool="counselling" class="bd-tool-link">
                 <span class="bd-tool-icon"><i class="fa-brands fa-whatsapp" aria-hidden="true"></i></span>
                 <span class="bd-tool-text">
                   <span class="bd-tool-name">Personal Counselling</span>
