@@ -48,6 +48,16 @@ window.CollegeComponents = (function () {
   }
 
   function asArray(val) {
+    if (window.CollegeCatalogueCore && window.CollegeCatalogueCore.normalizeJsonArray) {
+      return window.CollegeCatalogueCore.normalizeJsonArray(val);
+    }
+    if (typeof val === 'string') {
+      try {
+        val = JSON.parse(val);
+      } catch (e) {
+        return [];
+      }
+    }
     if (Array.isArray(val)) return val;
     if (val && Array.isArray(val.rows)) return val.rows;
     if (val && Array.isArray(val.items)) return val.items;

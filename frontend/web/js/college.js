@@ -70,39 +70,107 @@
 
   var activeDirFetchToken = 0;
   var activeProfileLoadToken = 0;
+  var activeDirAbortController = null;
+  var inFlightDirKey = null;
+  var DIR_REQUEST_TIMEOUT_MS = 15000;
+  var MAX_TRANSIENT_RETRIES = 2;
+
+  function Core() {
+    return window.CollegeCatalogueCore || null;
+  }
 
   function readProfileSessionCache(slug) {
     try {
       var raw = sessionStorage.getItem('ci_profile_v1_' + slug);
       if (!raw) return null;
-      var parsed = JSON.parse(raw);
-      if (!parsed || !parsed.data || !parsed.ts) return null;
+      var core = Core();
+      var parsed = core ? core.safeJsonParse(raw, null) : JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !parsed.data || typeof parsed.ts !== 'number') {
+        sessionStorage.removeItem('ci_profile_v1_' + slug);
+        return null;
+      }
       if (Date.now() - parsed.ts > PROFILE_CACHE_TTL_MS) return null;
-      return parsed.data;
+      return core ? core.normalizeCollegeRow(parsed.data) : parsed.data;
     } catch (e) {
+      try { sessionStorage.removeItem('ci_profile_v1_' + slug); } catch (ignore) {}
       return null;
     }
   }
 
   function writeProfileSessionCache(slug, college) {
     try {
-      sessionStorage.setItem('ci_profile_v1_' + slug, JSON.stringify({ ts: Date.now(), data: college }));
+      var core = Core();
+      var buildVer = core ? core.APP_BUILD_VERSION : '2026.12.11.2';
+      sessionStorage.setItem('ci_profile_v1_' + slug, JSON.stringify({
+        version: 1,
+        build: buildVer,
+        ts: Date.now(),
+        data: college
+      }));
     } catch (e) {
       // Ignore storage quota errors
     }
   }
 
+  function formatFilterCachePart(val) {
+    return Array.isArray(val) ? val.join(',') : String(val || '');
+  }
+
   function buildDirCacheKey(isAdmin) {
+    var core = Core();
+    var buildVer = core ? core.APP_BUILD_VERSION : '2026.12.11.2';
     return [
+      buildVer,
       dirState.page,
       dirState.sortBy,
       (dirState.search || '').trim().toLowerCase(),
-      dirState.stateFilter,
-      dirState.typeFilter,
-      dirState.courseFilter,
-      dirState.ownershipFilter,
+      formatFilterCachePart(dirState.stateFilter),
+      formatFilterCachePart(dirState.typeFilter),
+      formatFilterCachePart(dirState.courseFilter),
+      formatFilterCachePart(dirState.ownershipFilter),
       isAdmin ? '1' : '0'
     ].join('|');
+  }
+
+  function syncUrlWithFilters() {
+    var core = Core();
+    if (!core || !window.history || !window.history.replaceState) return;
+    try {
+      var path = window.location.pathname || '';
+      if (path !== '/colleges' && window.location.hash !== '#colleges') return;
+      var qs = core.serializeFiltersToQuery(dirState);
+      var base = path === '/colleges' ? '/colleges' : (window.location.pathname + '#colleges');
+      var nextUrl = qs ? (base + '?' + qs) : base;
+      if ((window.location.pathname + window.location.search + window.location.hash) !== nextUrl) {
+        window.history.replaceState(null, '', nextUrl);
+      }
+    } catch (e) {
+      // Ignore history API errors on restricted webviews
+    }
+  }
+
+  function syncControlsToDirState() {
+    var map = {
+      ciSearchInput: dirState.search || '',
+      ciStateFilter: Array.isArray(dirState.stateFilter) ? (dirState.stateFilter[0] || '') : (dirState.stateFilter || ''),
+      ciTypeFilter: Array.isArray(dirState.typeFilter) ? (dirState.typeFilter[0] || '') : (dirState.typeFilter || ''),
+      ciCourseFilter: Array.isArray(dirState.courseFilter) ? (dirState.courseFilter[0] || '') : (dirState.courseFilter || ''),
+      ciOwnershipFilter: Array.isArray(dirState.ownershipFilter) ? (dirState.ownershipFilter[0] || '') : (dirState.ownershipFilter || ''),
+      ciSortSelect: dirState.sortBy || 'name_asc'
+    };
+    Object.keys(map).forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el && el.value !== map[id]) el.value = map[id];
+    });
+    document.querySelectorAll('#section-colleges .ci-view-btn').forEach(function (b) {
+      b.classList.toggle('active', b.getAttribute('data-view') === dirState.viewMode);
+    });
+  }
+
+  function persistDirectoryFilters() {
+    var core = Core();
+    if (core) core.writeDirectoryFilterPreferences(dirState);
+    syncUrlWithFilters();
   }
 
   function waitForDependencies(timeoutMs) {
@@ -402,10 +470,14 @@
 
     if (searchInput) {
       searchInput.addEventListener('input', function (e) {
-        dirState.search = e.target.value;
+        var core = Core();
+        dirState.search = core ? core.normalizeFilterState({ search: e.target.value }).search : e.target.value;
         dirState.page = 1;
         clearTimeout(dirState.searchDebounce);
-        dirState.searchDebounce = setTimeout(fetchDirectoryColleges, 280);
+        dirState.searchDebounce = setTimeout(function () {
+          persistDirectoryFilters();
+          fetchDirectoryColleges();
+        }, 280);
       });
     }
 
@@ -417,8 +489,12 @@
     ].forEach(function (pair) {
       if (pair[0]) {
         pair[0].addEventListener('change', function (e) {
-          dirState[pair[1]] = e.target.value;
+          var core = Core();
+          var patch = {};
+          patch[pair[1]] = e.target.value;
+          dirState[pair[1]] = core ? core.normalizeFilterState(patch)[pair[1]] : e.target.value;
           dirState.page = 1;
+          persistDirectoryFilters();
           fetchDirectoryColleges();
         });
       }
@@ -426,8 +502,10 @@
 
     if (sortSelect) {
       sortSelect.addEventListener('change', function (e) {
-        dirState.sortBy = e.target.value;
+        var core = Core();
+        dirState.sortBy = core ? core.normalizeFilterState({ sortBy: e.target.value }).sortBy : e.target.value;
         dirState.page = 1;
+        persistDirectoryFilters();
         fetchDirectoryColleges();
       });
     }
@@ -441,22 +519,19 @@
         dirState.ownershipFilter = '';
         dirState.sortBy = 'name_asc';
         dirState.page = 1;
-        if (searchInput) searchInput.value = '';
-        if (stateFilter) stateFilter.value = '';
-        if (typeFilter) typeFilter.value = '';
-        if (courseFilter) courseFilter.value = '';
-        if (ownershipFilter) ownershipFilter.value = '';
-        if (sortSelect) sortSelect.value = 'name_asc';
+        syncControlsToDirState();
+        persistDirectoryFilters();
         fetchDirectoryColleges();
       });
     }
 
     document.querySelectorAll('#section-colleges .ci-view-btn').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        dirState.viewMode = btn.getAttribute('data-view');
+        dirState.viewMode = btn.getAttribute('data-view') === 'list' ? 'list' : 'grid';
         document.querySelectorAll('#section-colleges .ci-view-btn').forEach(function (b) {
           b.classList.toggle('active', b === btn);
         });
+        persistDirectoryFilters();
         renderDirectoryResults();
       });
     });
@@ -468,23 +543,132 @@
     }
   }
 
+  async function executeDirectoryQueryWithRetry(isAdmin, fetchToken) {
+    var core = Core();
+    var attempt = 0;
+    var lastErr = null;
+    var lastStatus = 0;
+
+    while (attempt <= MAX_TRANSIENT_RETRIES) {
+      if (fetchToken !== activeDirFetchToken) {
+        var staleErr = new Error('Request superseded');
+        staleErr.name = 'AbortError';
+        throw staleErr;
+      }
+
+      var controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      activeDirAbortController = controller;
+      var timedOut = false;
+      var timeoutId = controller
+        ? setTimeout(function () {
+          timedOut = true;
+          try { controller.abort(); } catch (ignore) {}
+        }, DIR_REQUEST_TIMEOUT_MS)
+        : null;
+
+      try {
+        var query = window.supabaseClient
+          .from('college_information')
+          .select(
+            'id, college_id, college_name, short_name, slug, college_type, ownership, establishment_year, city, state, college_image, mbbs_annual_intake, courses_information, seat_information, reviews_information, ranking_information, publication_status, verification_status, updated_at',
+            { count: 'exact' }
+          );
+
+        if (core) {
+          query = core.applyDirectoryFilters(query, dirState, { isAdmin: isAdmin });
+        } else {
+          if (!isAdmin) query = query.eq('publication_status', 'published');
+          if (dirState.stateFilter) query = query.eq('state', dirState.stateFilter);
+          if (dirState.typeFilter) query = query.eq('college_type', dirState.typeFilter);
+          if (dirState.ownershipFilter) query = query.eq('ownership', dirState.ownershipFilter);
+          if (dirState.courseFilter) query = query.contains('courses_information', JSON.stringify([{ name: dirState.courseFilter }]));
+          query = query.order('college_name', { ascending: true });
+        }
+
+        var from = (dirState.page - 1) * PAGE_SIZE;
+        var to = from + PAGE_SIZE - 1;
+        query = query.range(from, to);
+        if (controller && typeof query.abortSignal === 'function') {
+          query = query.abortSignal(controller.signal);
+        }
+
+        var res = await query;
+        if (timeoutId) clearTimeout(timeoutId);
+        lastStatus = typeof res.status === 'number' ? res.status : 0;
+
+        if (res.error) {
+          var qErr = res.error;
+          qErr.status = lastStatus;
+          throw qErr;
+        }
+        return res;
+      } catch (err) {
+        if (timeoutId) clearTimeout(timeoutId);
+        lastErr = err;
+
+        if (fetchToken !== activeDirFetchToken) {
+          throw err;
+        }
+
+        var classified = core
+          ? core.classifyDirectoryError(err, { httpStatus: lastStatus, timedOut: timedOut, reason: timedOut ? 'timeout' : 'abort' })
+          : { category: timedOut ? 'timeout' : 'unknown', retryable: timedOut };
+
+        if (!classified.retryable || attempt >= MAX_TRANSIENT_RETRIES) {
+          err._classified = classified;
+          throw err;
+        }
+
+        var backoffMs = 600 * Math.pow(2, attempt);
+        attempt += 1;
+        await new Promise(function (resolve) { setTimeout(resolve, backoffMs); });
+      }
+    }
+    throw lastErr || new Error('Directory query failed');
+  }
+
   async function fetchDirectoryColleges() {
     var bodyEl = document.getElementById('ciDirectoryBody');
     var metaEl = document.getElementById('ciResultsMeta');
     var pageEl = document.getElementById('ciPaginationBar');
     if (!bodyEl) return;
 
+    var core = Core();
+    if (core) {
+      var normalized = core.normalizeFilterState(dirState);
+      dirState.search = normalized.search;
+      dirState.stateFilter = normalized.stateFilter;
+      dirState.typeFilter = normalized.typeFilter;
+      dirState.courseFilter = normalized.courseFilter;
+      dirState.ownershipFilter = normalized.ownershipFilter;
+      dirState.sortBy = normalized.sortBy;
+      dirState.viewMode = normalized.viewMode;
+      dirState.page = normalized.page;
+    }
+
     var cacheKey = buildDirCacheKey(dirState.isAdmin);
     var cachedDir = dirCache[cacheKey];
     if (cachedDir && (Date.now() - cachedDir.ts < DIR_CACHE_TTL_MS)) {
       dirState.colleges = cachedDir.colleges;
       dirState.totalCount = cachedDir.totalCount;
+      dirState.error = null;
       dirState.loading = false;
       renderDirectoryResults();
       return;
     }
 
+    if (inFlightDirKey === cacheKey && dirState.loading) {
+      return;
+    }
+
+    if (activeDirAbortController) {
+      try { activeDirAbortController.abort(); } catch (ignore) {}
+      activeDirAbortController = null;
+    }
+
     var fetchToken = ++activeDirFetchToken;
+    var startTime = Date.now();
+    inFlightDirKey = cacheKey;
     dirState.loading = true;
     dirState.error = null;
     if (metaEl) metaEl.textContent = 'Loading colleges...';
@@ -498,8 +682,16 @@
     if (fetchToken !== activeDirFetchToken) return;
 
     if (!ready || !window.supabaseClient) {
+      inFlightDirKey = null;
       dirState.loading = false;
-      dirState.error = 'Database connection is still initializing. Please try again.';
+      var offlineErr = {
+        category: (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'network' : 'server',
+        title: (typeof navigator !== 'undefined' && navigator.onLine === false) ? 'Network unavailable' : 'Service initializing',
+        message: 'Unable to connect to the college database right now. Please try again.',
+        retryable: true,
+        correlationId: core ? core.generateCorrelationId() : 'ci-init'
+      };
+      dirState.error = offlineErr;
       renderDirectoryResults();
       return;
     }
@@ -521,60 +713,24 @@
         if (adminBox) adminBox.style.display = isAdmin ? 'flex' : 'none';
       }
 
-      var query = window.supabaseClient
-        .from('college_information')
-        .select(
-          'id, college_id, college_name, short_name, slug, college_type, ownership, establishment_year, city, state, college_image, mbbs_annual_intake, courses_information, seat_information, reviews_information, ranking_information, publication_status, verification_status, updated_at',
-          { count: 'exact' }
-        );
-
-      if (!isAdmin) {
-        query = query.eq('publication_status', 'published');
-      }
-
-      var qTerm = (dirState.search || '').trim();
-      if (qTerm) {
-        var safeTerm = qTerm.replace(/[%_,()]/g, ' ').trim();
-        if (safeTerm) {
-          query = query.or(
-            'college_name.ilike.%' + safeTerm + '%,short_name.ilike.%' + safeTerm + '%,city.ilike.%' + safeTerm + '%,state.ilike.%' + safeTerm + '%'
-          );
-        }
-      }
-
-      if (dirState.stateFilter) query = query.eq('state', dirState.stateFilter);
-      if (dirState.typeFilter) query = query.eq('college_type', dirState.typeFilter);
-      if (dirState.ownershipFilter) query = query.eq('ownership', dirState.ownershipFilter);
-      if (dirState.courseFilter) query = query.contains('courses_information', [{ name: dirState.courseFilter }]);
-
-      switch (dirState.sortBy) {
-        case 'name_desc':
-          query = query.order('college_name', { ascending: false });
-          break;
-        case 'year_desc':
-          query = query.order('establishment_year', { ascending: false, nullsFirst: false });
-          break;
-        case 'year_asc':
-          query = query.order('establishment_year', { ascending: true, nullsFirst: false });
-          break;
-        case 'updated_desc':
-          query = query.order('updated_at', { ascending: false });
-          break;
-        default:
-          query = query.order('college_name', { ascending: true });
-          break;
-      }
-
-      var from = (dirState.page - 1) * PAGE_SIZE;
-      var to = from + PAGE_SIZE - 1;
-      query = query.range(from, to);
-
-      var { data, error, count } = await query;
-      if (error) throw error;
-
+      var res = await executeDirectoryQueryWithRetry(isAdmin, fetchToken);
       if (fetchToken !== activeDirFetchToken) return;
-      dirState.colleges = data || [];
-      dirState.totalCount = typeof count === 'number' ? count : dirState.colleges.length;
+
+      var rows = Array.isArray(res.data) ? res.data : [];
+      var totalCount = typeof res.count === 'number' ? res.count : rows.length;
+
+      // Safe pagination: clamp out-of-range page and re-fetch once
+      var maxPage = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
+      if (totalCount > 0 && dirState.page > maxPage) {
+        dirState.page = maxPage;
+        persistDirectoryFilters();
+        inFlightDirKey = null;
+        fetchDirectoryColleges();
+        return;
+      }
+
+      dirState.colleges = core ? rows.map(core.normalizeCollegeRow) : rows;
+      dirState.totalCount = totalCount;
       dirCache[buildDirCacheKey(isAdmin)] = {
         ts: Date.now(),
         colleges: dirState.colleges,
@@ -582,12 +738,36 @@
       };
     } catch (err) {
       if (fetchToken !== activeDirFetchToken) return;
-      console.error('[CollegeInfo] Directory fetch error:', err);
-      dirState.error = err.message || 'Unable to load college records.';
+      var classified = (err && err._classified) || (core
+        ? core.classifyDirectoryError(err, { httpStatus: err && err.status ? err.status : 0 })
+        : {
+          category: 'unknown',
+          title: 'Unexpected loading failure',
+          message: 'We could not load the college directory right now. Please try again.',
+          retryable: true,
+          httpStatus: 0,
+          dbErrorCode: err && err.code ? err.code : ''
+        });
+      var logged = core
+        ? core.logStructuredError(classified, {
+          filters: dirState,
+          endpoint: '/rest/v1/college_information',
+          durationMs: Date.now() - startTime
+        })
+        : { correlationId: 'ci-err' };
+      dirState.error = {
+        category: classified.category,
+        title: classified.title,
+        message: classified.message,
+        retryable: classified.retryable,
+        correlationId: logged.correlationId
+      };
       dirState.colleges = [];
       dirState.totalCount = 0;
     } finally {
       if (fetchToken === activeDirFetchToken) {
+        inFlightDirKey = null;
+        activeDirAbortController = null;
         dirState.loading = false;
         renderDirectoryResults();
       }
@@ -679,16 +859,29 @@
     if (!bodyEl) return;
 
     if (dirState.error) {
-      if (metaEl) metaEl.textContent = 'Connection issue';
+      var errObj = typeof dirState.error === 'object'
+        ? dirState.error
+        : { category: 'unknown', title: 'Unable to load colleges', message: String(dirState.error) };
+      if (metaEl) metaEl.textContent = errObj.title || 'Unable to load colleges';
       bodyEl.innerHTML =
-        '<div class="ci-state-box">' +
+        '<div class="ci-state-box" data-error-category="' + esc(errObj.category || 'unknown') + '">' +
         '  <div class="ci-state-icon" style="background:#FEE2E2;color:#DC2626;"><i class="fa-solid fa-triangle-exclamation"></i></div>' +
-        '  <h2 class="ci-state-title">Unable to load colleges</h2>' +
-        '  <p class="ci-state-desc">' + esc(dirState.error) + '</p>' +
-        '  <button type="button" class="ci-btn-primary" id="ciRetryBtn"><i class="fa-solid fa-rotate-right"></i> Retry</button>' +
+        '  <h2 class="ci-state-title">' + esc(errObj.title || 'Unable to load colleges') + '</h2>' +
+        '  <p class="ci-state-desc">' + esc(errObj.message || 'We could not load the college directory right now. Please try again.') + '</p>' +
+        '  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">' +
+        '    <button type="button" class="ci-btn-primary" id="ciRetryBtn"><i class="fa-solid fa-rotate-right"></i> Retry</button>' +
+        (errObj.category === 'invalid_filter'
+          ? '    <button type="button" class="ci-btn-outline" id="ciErrorResetBtn"><i class="fa-solid fa-rotate-left"></i> Reset Filters</button>'
+          : '') +
+        '  </div>' +
         '</div>';
       var retryBtn = document.getElementById('ciRetryBtn');
       if (retryBtn) retryBtn.addEventListener('click', fetchDirectoryColleges);
+      var errResetBtn = document.getElementById('ciErrorResetBtn');
+      if (errResetBtn) errResetBtn.addEventListener('click', function () {
+        var r = document.getElementById('ciResetFiltersBtn');
+        if (r) r.click();
+      });
       return;
     }
 
@@ -787,8 +980,26 @@
   }
 
   window.loadCollegeDirectory = function () {
+    var core = Core();
+    if (core) {
+      var urlFilters = core.parseFiltersFromSearch(window.location.search);
+      var storedFilters = !urlFilters ? core.readDirectoryFilterPreferences() : null;
+      var resolved = urlFilters || storedFilters;
+      if (resolved) {
+        dirState.search = resolved.search;
+        dirState.stateFilter = resolved.stateFilter;
+        dirState.typeFilter = resolved.typeFilter;
+        dirState.courseFilter = resolved.courseFilter;
+        dirState.ownershipFilter = resolved.ownershipFilter;
+        dirState.sortBy = resolved.sortBy;
+        dirState.viewMode = resolved.viewMode;
+        dirState.page = resolved.page;
+      }
+    }
     if (!dirState.initialized) {
       buildDirectoryShell();
+    } else {
+      syncControlsToDirState();
     }
     fetchDirectoryColleges();
   };

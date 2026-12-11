@@ -31,6 +31,11 @@
 
   function extractCourses(coursesInfo) {
     if (!coursesInfo) return [];
+    if (window.CollegeCatalogueCore && window.CollegeCatalogueCore.normalizeJsonArray) {
+      coursesInfo = window.CollegeCatalogueCore.normalizeJsonArray(coursesInfo);
+    } else if (typeof coursesInfo === 'string') {
+      try { coursesInfo = JSON.parse(coursesInfo); } catch (e) { return []; }
+    }
     var list = Array.isArray(coursesInfo)
       ? coursesInfo
       : (Array.isArray(coursesInfo.rows) ? coursesInfo.rows : (Array.isArray(coursesInfo.items) ? coursesInfo.items : []));
