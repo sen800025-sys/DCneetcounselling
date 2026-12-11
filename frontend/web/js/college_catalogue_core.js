@@ -35,6 +35,7 @@
   var COLLEGE_TYPES = ['Medical', 'Dental', 'AYUSH', 'Veterinary'];
   var COURSE_OPTIONS = ['MBBS', 'BDS', 'BAMS', 'BHMS', 'BUMS', 'BVSc', 'MD/MS', 'MDS'];
   var OWNERSHIP_OPTIONS = ['Government', 'Private', 'Deemed', 'Central / AIIMS', 'Trust'];
+  var CENTRAL_AIIMS_OWNERSHIPS = ['Central / AIIMS', 'Central Government Autonomous Institute'];
   var SORT_OPTIONS = ['name_asc', 'name_desc', 'year_desc', 'year_asc', 'updated_desc'];
   var VIEW_MODES = ['grid', 'list'];
 
@@ -46,7 +47,11 @@
     'nct of delhi': 'Delhi',
     'new delhi': 'Delhi',
     'orissa': 'Odisha',
-    'pondicherry': 'Puducherry'
+    'pondicherry': 'Puducherry',
+    'central / aiims': 'Central / AIIMS',
+    'central/aiims': 'Central / AIIMS',
+    'central': 'Central / AIIMS',
+    'aiims': 'Central / AIIMS'
   };
 
   var OWNERSHIP_ALIASES = {
@@ -378,9 +383,33 @@
       );
     }
 
-    query = applyScalarOrMultiFilter(query, 'state', state.stateFilter);
+    if (Array.isArray(state.stateFilter)) {
+      var hasCentral = state.stateFilter.indexOf('Central / AIIMS') !== -1;
+      var otherStates = state.stateFilter.filter(function (s) { return s !== 'Central / AIIMS'; });
+      if (hasCentral && otherStates.length) {
+        query = query.or('ownership.in.("Central / AIIMS","Central Government Autonomous Institute"),state.in.(' + otherStates.join(',') + ')');
+      } else if (hasCentral) {
+        query = query.in('ownership', CENTRAL_AIIMS_OWNERSHIPS);
+      } else {
+        query = applyScalarOrMultiFilter(query, 'state', otherStates);
+      }
+    } else if (state.stateFilter === 'Central / AIIMS') {
+      query = query.in('ownership', CENTRAL_AIIMS_OWNERSHIPS);
+    } else {
+      query = applyScalarOrMultiFilter(query, 'state', state.stateFilter);
+    }
     query = applyScalarOrMultiFilter(query, 'college_type', state.typeFilter);
-    query = applyScalarOrMultiFilter(query, 'ownership', state.ownershipFilter);
+    if (state.ownershipFilter === 'Central / AIIMS') {
+      query = query.in('ownership', CENTRAL_AIIMS_OWNERSHIPS);
+    } else if (Array.isArray(state.ownershipFilter) && state.ownershipFilter.indexOf('Central / AIIMS') !== -1) {
+      var expandedOwnerships = state.ownershipFilter.slice();
+      if (expandedOwnerships.indexOf('Central Government Autonomous Institute') === -1) {
+        expandedOwnerships.push('Central Government Autonomous Institute');
+      }
+      query = query.in('ownership', expandedOwnerships);
+    } else {
+      query = applyScalarOrMultiFilter(query, 'ownership', state.ownershipFilter);
+    }
     query = applyCourseFilter(query, state.courseFilter);
 
     switch (state.sortBy) {

@@ -20,6 +20,7 @@
     'Telangana', 'Tripura', 'Uttar Pradesh', 'Uttarakhand', 'West Bengal'
   ];
 
+  var STATE_FILTER_OPTIONS = ['Central / AIIMS'].concat(INDIAN_STATES);
   var COLLEGE_TYPES = ['Medical', 'Dental', 'AYUSH', 'Veterinary'];
   var COURSE_OPTIONS = ['MBBS', 'BDS', 'BAMS', 'BHMS', 'BUMS', 'BVSc', 'MD/MS', 'MDS'];
   var OWNERSHIP_OPTIONS = ['Government', 'Private', 'Deemed', 'Central / AIIMS', 'Trust'];
@@ -153,7 +154,6 @@
     var map = {
       ciSearchInput: dirState.search || '',
       ciStateFilter: Array.isArray(dirState.stateFilter) ? (dirState.stateFilter[0] || '') : (dirState.stateFilter || ''),
-      ciTypeFilter: Array.isArray(dirState.typeFilter) ? (dirState.typeFilter[0] || '') : (dirState.typeFilter || ''),
       ciCourseFilter: Array.isArray(dirState.courseFilter) ? (dirState.courseFilter[0] || '') : (dirState.courseFilter || ''),
       ciOwnershipFilter: Array.isArray(dirState.ownershipFilter) ? (dirState.ownershipFilter[0] || '') : (dirState.ownershipFilter || ''),
       ciSortSelect: dirState.sortBy || 'name_asc'
@@ -407,14 +407,8 @@
       '      </div>' +
       '      <select id="ciStateFilter" class="ci-select" aria-label="Filter by State">' +
       '        <option value="">All States</option>' +
-      INDIAN_STATES.map(function (st) {
+      STATE_FILTER_OPTIONS.map(function (st) {
         return '<option value="' + esc(st) + '"' + (dirState.stateFilter === st ? ' selected' : '') + '>' + esc(st) + '</option>';
-      }).join('') +
-      '      </select>' +
-      '      <select id="ciTypeFilter" class="ci-select" aria-label="Filter by College Type">' +
-      '        <option value="">All College Types</option>' +
-      COLLEGE_TYPES.map(function (t) {
-        return '<option value="' + esc(t) + '"' + (dirState.typeFilter === t ? ' selected' : '') + '>' + esc(t) + '</option>';
       }).join('') +
       '      </select>' +
       '      <select id="ciCourseFilter" class="ci-select" aria-label="Filter by Course">' +
@@ -461,7 +455,6 @@
   function bindDirectoryEvents() {
     var searchInput = document.getElementById('ciSearchInput');
     var stateFilter = document.getElementById('ciStateFilter');
-    var typeFilter = document.getElementById('ciTypeFilter');
     var courseFilter = document.getElementById('ciCourseFilter');
     var ownershipFilter = document.getElementById('ciOwnershipFilter');
     var sortSelect = document.getElementById('ciSortSelect');
@@ -483,7 +476,6 @@
 
     [
       [stateFilter, 'stateFilter'],
-      [typeFilter, 'typeFilter'],
       [courseFilter, 'courseFilter'],
       [ownershipFilter, 'ownershipFilter']
     ].forEach(function (pair) {
@@ -578,9 +570,17 @@
           query = core.applyDirectoryFilters(query, dirState, { isAdmin: isAdmin });
         } else {
           if (!isAdmin) query = query.eq('publication_status', 'published');
-          if (dirState.stateFilter) query = query.eq('state', dirState.stateFilter);
+          if (dirState.stateFilter === 'Central / AIIMS') {
+            query = query.in('ownership', ['Central / AIIMS', 'Central Government Autonomous Institute']);
+          } else if (dirState.stateFilter) {
+            query = query.eq('state', dirState.stateFilter);
+          }
           if (dirState.typeFilter) query = query.eq('college_type', dirState.typeFilter);
-          if (dirState.ownershipFilter) query = query.eq('ownership', dirState.ownershipFilter);
+          if (dirState.ownershipFilter === 'Central / AIIMS') {
+            query = query.in('ownership', ['Central / AIIMS', 'Central Government Autonomous Institute']);
+          } else if (dirState.ownershipFilter) {
+            query = query.eq('ownership', dirState.ownershipFilter);
+          }
           if (dirState.courseFilter) query = query.contains('courses_information', JSON.stringify([{ name: dirState.courseFilter }]));
           query = query.order('college_name', { ascending: true });
         }

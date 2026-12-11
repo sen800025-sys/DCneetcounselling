@@ -303,7 +303,6 @@ async function run() {
     // Rapid filter changes
     await deskPage.selectOption('#ciStateFilter', 'Delhi');
     await deskPage.selectOption('#ciCourseFilter', 'BDS');
-    await deskPage.selectOption('#ciTypeFilter', 'Dental');
     deskMode.mode = 'ok';
     await deskPage.waitForSelector('.ci-card');
     assert.deepEqual(await deskPage.locator('.ci-card-name').allTextContents(), ['Maulana Azad Institute of Dental Sciences, New Delhi']);

@@ -87,7 +87,11 @@ test('All Indian states, courses, and ownership types normalize and serialize cl
 
   for (const ownership of Core.OWNERSHIP_OPTIONS) {
     const q = Core.applyDirectoryFilters(client.from('college_information').select('id'), { ownershipFilter: ownership });
-    assert.equal(q.url.searchParams.get('ownership'), 'eq.' + ownership);
+    if (ownership === 'Central / AIIMS') {
+      assert.equal(q.url.searchParams.get('ownership'), 'in.(Central / AIIMS,Central Government Autonomous Institute)');
+    } else {
+      assert.equal(q.url.searchParams.get('ownership'), 'eq.' + ownership);
+    }
   }
 });
 
@@ -101,6 +105,15 @@ test('Multi-value filters and special characters / Unicode in search work safely
   assert.equal(q.url.searchParams.get('state'), 'in.(Delhi,Maharashtra)');
   const orParam = q.url.searchParams.get('or');
   assert.ok(orParam.includes('Dr. RML New Delhi आयुर्विज्ञान'));
+});
+
+test('Central / AIIMS state filter maps to ownership Central / AIIMS and Central Government Autonomous Institute', () => {
+  const client = loadRealSupabasePostgrestClient();
+  const q = Core.applyDirectoryFilters(client.from('college_information').select('id'), {
+    stateFilter: 'central/aiims'
+  });
+  assert.equal(q.url.searchParams.get('ownership'), 'in.(Central / AIIMS,Central Government Autonomous Institute)');
+  assert.equal(q.url.searchParams.get('state'), null);
 });
 
 test('Safe JSON helpers handle already-parsed objects, double-serialized strings, null, and malformed strings', () => {
