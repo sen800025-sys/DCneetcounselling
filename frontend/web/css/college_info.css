@@ -227,7 +227,7 @@ body.route-college-detail .blobs-bg {
 /* Search & Filter Grid */
 .ci-filter-bar {
   display: grid;
-  grid-template-columns: 2fr repeat(4, minmax(140px, 1fr)) auto;
+  grid-template-columns: 2fr repeat(3, minmax(140px, 1fr)) auto;
   gap: 12px;
   align-items: center;
 }
