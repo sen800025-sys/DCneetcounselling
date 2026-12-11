@@ -16,7 +16,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  var APP_BUILD_VERSION = '2026.12.11.2';
+  var APP_BUILD_VERSION = '2026.12.11.3';
   var STORAGE_SCHEMA_VERSION = 1;
   var FILTER_STORAGE_KEY = 'ci_dir_filters_v1';
   var LEGACY_FILTER_KEYS = ['ci_filters', 'ci_dir_filters', 'college_filters'];

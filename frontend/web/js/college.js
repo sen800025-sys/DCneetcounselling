@@ -101,7 +101,7 @@
   function writeProfileSessionCache(slug, college) {
     try {
       var core = Core();
-      var buildVer = core ? core.APP_BUILD_VERSION : '2026.12.11.2';
+      var buildVer = core ? core.APP_BUILD_VERSION : '2026.12.11.3';
       sessionStorage.setItem('ci_profile_v1_' + slug, JSON.stringify({
         version: 1,
         build: buildVer,
@@ -119,7 +119,7 @@
 
   function buildDirCacheKey(isAdmin) {
     var core = Core();
-    var buildVer = core ? core.APP_BUILD_VERSION : '2026.12.11.2';
+    var buildVer = core ? core.APP_BUILD_VERSION : '2026.12.11.3';
     return [
       buildVer,
       dirState.page,
